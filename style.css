@@ -13,8 +13,18 @@ body {
   justify-content: center;
   min-height: 100vh;
   user-select: none;
+  flex-direction: column;
+  gap: 16px;
 }
 
+.game-title {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: 12px;
+  padding-left: 12px;
+  color: #7aa2f7;
+  text-shadow: 0 0 12px rgba(122, 162, 247, 0.5);
+}
 .wrapper {
   position: relative;
 }

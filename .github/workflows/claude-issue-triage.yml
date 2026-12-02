@@ -46,7 +46,7 @@ jobs:
                Si el evento es `edited`, revisa los labels actuales y quita con `--remove-label` los `area:*`/`priority:*`/tipo que ya no apliquen.
             4. Publica el diagnóstico en UN solo comentario, actualizándolo si ya existe:
                `gh issue comment ${{ github.event.issue.number }} --edit-last --create-if-none --body "..."`
-               El comentario debe estar en español, en Markdown, con estas secciones:
+               El comentario debe estar en español y escrito en Markdown que GitHub pueda interpretar (GitHub Flavored Markdown: encabezados `##`, listas, negritas, bloques de código con ``` y el lenguaje, tablas y checklists `- [ ]` válidos). No uses HTML ni sintaxis que GitHub no renderice. Debe tener estas secciones:
                - **Resumen** del problema o solicitud
                - **Clasificación**: tipo, área y prioridad, con una justificación breve
                - **Archivos y funciones implicadas** (p. ej. `game.js` → `tryRotate`)

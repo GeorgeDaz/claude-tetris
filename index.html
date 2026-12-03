@@ -72,7 +72,7 @@
             <li><kbd>↓</kbd> bajar</li>
             <li><kbd>Space</kbd> caída</li>
             <li><kbd>E</kbd> habilidades</li>
-            <li><kbd>P</kbd> pausa</li>
+            <li><kbd>P</kbd> / <kbd>Esc</kbd> pausa</li>
             <li><kbd>M</kbd> sonido</li>
           </ul>
         </div>
@@ -93,6 +93,31 @@
         <p id="overlay-score"></p>
         <div id="mode-menu" class="menu hidden"></div>
         <div id="ability-menu" class="menu hidden"></div>
+        <div id="pause-menu" class="menu hidden">
+          <button type="button" id="pause-resume" class="menu-btn"><span class="menu-title">1. Reanudar</span><span class="menu-desc">Volver a la partida (P / Esc)</span></button>
+          <button type="button" id="pause-restart" class="menu-btn"><span class="menu-title">2. Reiniciar</span><span class="menu-desc">Nueva partida en este modo</span></button>
+          <button type="button" id="pause-controls-btn" class="menu-btn"><span class="menu-title">3. Ver controles</span><span class="menu-desc">Lista de teclas</span></button>
+          <div id="pause-controls" class="controls pause-controls hidden">
+            <ul>
+              <li><kbd>←</kbd><kbd>→</kbd> mover</li>
+              <li><kbd>↑</kbd> / <kbd>X</kbd> rotar</li>
+              <li><kbd>↓</kbd> bajar</li>
+              <li><kbd>Space</kbd> caída</li>
+              <li><kbd>E</kbd> habilidades</li>
+              <li><kbd>P</kbd> / <kbd>Esc</kbd> pausa</li>
+              <li><kbd>M</kbd> sonido</li>
+            </ul>
+          </div>
+          <div class="level-picker">
+            <span class="menu-title">4. Nivel inicial</span>
+            <span class="level-controls">
+              <button type="button" id="level-down" class="level-btn" aria-label="Bajar nivel inicial">−</button>
+              <span id="start-level" class="level-value">1</span>
+              <button type="button" id="level-up" class="level-btn" aria-label="Subir nivel inicial">+</button>
+            </span>
+            <span class="menu-desc">Próxima partida · ← → ajustan</span>
+          </div>
+        </div>
         <div id="overlay-actions" class="overlay-actions hidden">
           <button type="button" id="restart-btn">Reiniciar</button>
           <button type="button" id="menu-btn">Menú</button>

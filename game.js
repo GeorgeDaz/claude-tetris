@@ -100,6 +100,14 @@ const restartBtn = document.getElementById('restart-btn');
 const menuBtn = document.getElementById('menu-btn');
 const themeToggle = document.getElementById('theme-toggle');
 const themeLabel = document.getElementById('theme-label');
+const pauseMenu = document.getElementById('pause-menu');
+const pauseResumeBtn = document.getElementById('pause-resume');
+const pauseRestartBtn = document.getElementById('pause-restart');
+const pauseControlsBtn = document.getElementById('pause-controls-btn');
+const pauseControls = document.getElementById('pause-controls');
+const levelDownBtn = document.getElementById('level-down');
+const levelUpBtn = document.getElementById('level-up');
+const startLevelEl = document.getElementById('start-level');
 
 const THEME_KEY = 'tetris-theme';
 let gridColor = '#22222e';
@@ -124,11 +132,31 @@ function saveTheme(theme) {
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignore */ }
 }
 
+// Nivel inicial de la próxima partida (1-15), elegido en el menú de pausa y persistido.
+const START_LEVEL_KEY = 'tetris-start-level';
+const MAX_START_LEVEL = 15;
+
+function loadStartLevel() {
+  try {
+    const n = parseInt(localStorage.getItem(START_LEVEL_KEY), 10);
+    return n >= 1 && n <= MAX_START_LEVEL ? n : 1;
+  } catch (e) {
+    return 1;
+  }
+}
+
+function saveStartLevel(n) {
+  try { localStorage.setItem(START_LEVEL_KEY, String(n)); } catch (e) { /* ignore */ }
+}
+
+let startLevel = loadStartLevel();
+
 let board, current, queue, hold, holdUsed, score, lines, level, paused, gameOver,
     lastTime, dropAccum, dropInterval, animId;
 let combo, b2b, energy, effects, floaters, flash, snapshot, powerGiven, lastMoveRotate;
 let modeId = 'classic', mode = MODES.classic, modeTime, garbageAccum, nextMilestone;
 let menuOpen = false, abilityOpen = false;
+const heldKeys = new Set(), blockedKeys = new Set(); // teclas mantenidas al reanudar: se ignoran hasta soltarlas
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
@@ -337,7 +365,7 @@ function scoreLock(cleared, tspin) {
   }
 
   lines += cleared;
-  level = Math.floor(lines / 10) + 1;
+  level = startLevel + Math.floor(lines / 10);
   dropInterval = Math.max(100, 1000 - (level - 1) * 90);
 
   const tetris = cleared >= 4;
@@ -740,6 +768,7 @@ function drawSide() {
 function showOverlay(kind, title, text) {
   overlayTitle.textContent = title;
   overlayScore.textContent = text || '';
+  pauseMenu.classList.toggle('hidden', kind !== 'pause');
   overlayTitle.classList.toggle('win', kind === 'win' || kind === 'menu' || kind === 'ability');
   modeMenu.classList.toggle('hidden', kind !== 'menu');
   abilityMenu.classList.toggle('hidden', kind !== 'ability');
@@ -781,11 +810,27 @@ function togglePause() {
   paused = !paused;
   if (!paused) {
     overlay.classList.add('hidden');
+    dropAccum = 0;
+    heldKeys.forEach(c => blockedKeys.add(c));
     startLoop();
   } else {
     cancelAnimationFrame(animId);
-    showOverlay('pause', 'PAUSA', '');
+    pauseControls.classList.add('hidden');
+    renderStartLevel();
+    showOverlay('pause', 'PAUSA', 'P / Esc para reanudar');
   }
+}
+
+function renderStartLevel() {
+  startLevelEl.textContent = startLevel;
+  levelDownBtn.disabled = startLevel <= 1;
+  levelUpBtn.disabled = startLevel >= MAX_START_LEVEL;
+}
+
+function setStartLevel(n) {
+  startLevel = Math.max(1, Math.min(MAX_START_LEVEL, n));
+  saveStartLevel(startLevel);
+  renderStartLevel();
 }
 
 function loop(ts) {
@@ -817,11 +862,11 @@ function resetState(id) {
   if (mode.prefill) prefillGray(mode.prefill);
   score = 0;
   lines = 0;
-  level = 1;
+  level = startLevel;
   paused = false;
   gameOver = false;
   abilityOpen = false;
-  dropInterval = 1000;
+  dropInterval = Math.max(100, 1000 - (level - 1) * 90);
   dropAccum = 0;
   combo = 0;
   b2b = false;
@@ -863,6 +908,7 @@ function toggleMute() {
 
 document.addEventListener('keydown', e => {
   Sound.unlock();
+  heldKeys.add(e.code);
   if (e.code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
   if (menuOpen) {
     const id = MODE_ORDER[digitOf(e.code) - 1];
@@ -874,8 +920,20 @@ document.addEventListener('keydown', e => {
     else if (digitOf(e.code)) chooseAbility(digitOf(e.code) - 1);
     return;
   }
-  if (e.code === 'KeyP') { if (!e.repeat) togglePause(); return; }
-  if (paused || gameOver) return;
+  if (e.code === 'KeyP' || e.code === 'Escape') { if (!e.repeat) togglePause(); return; }
+  if (paused) {
+    // Teclado del menú de pausa; ninguna tecla de juego actúa mientras está abierto.
+    const d = digitOf(e.code);
+    if (d === 1) togglePause();
+    else if (d === 2) init();
+    else if (d === 3) pauseControls.classList.toggle('hidden');
+    else if (d === 4) setStartLevel(startLevel >= MAX_START_LEVEL ? 1 : startLevel + 1);
+    else if (e.code === 'ArrowLeft') setStartLevel(startLevel - 1);
+    else if (e.code === 'ArrowRight') setStartLevel(startLevel + 1);
+    if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+    return;
+  }
+  if (gameOver || blockedKeys.has(e.code)) return;
   switch (e.code) {
     case 'ArrowLeft':
       e.preventDefault();
@@ -905,6 +963,9 @@ document.addEventListener('keydown', e => {
   if (!gameOver) updateHUD();
 });
 
+document.addEventListener('keyup', e => { heldKeys.delete(e.code); blockedKeys.delete(e.code); });
+window.addEventListener('blur', () => { heldKeys.clear(); blockedKeys.clear(); });
+
 document.addEventListener('pointerdown', () => Sound.unlock());
 
 // Menús generados desde MODES y ABILITIES. Los botones sueltan el foco al pulsarse para que
@@ -928,6 +989,12 @@ function buildMenu(container, items, onPick) {
 
 buildMenu(modeMenu, MODE_ORDER.map(id => MODES[id]), i => init(MODE_ORDER[i]));
 buildMenu(abilityMenu, ABILITIES, chooseAbility);
+
+pauseResumeBtn.addEventListener('click', () => { pauseResumeBtn.blur(); if (paused) togglePause(); });
+pauseRestartBtn.addEventListener('click', () => { pauseRestartBtn.blur(); init(); });
+pauseControlsBtn.addEventListener('click', () => { pauseControlsBtn.blur(); pauseControls.classList.toggle('hidden'); });
+levelDownBtn.addEventListener('click', () => { levelDownBtn.blur(); setStartLevel(startLevel - 1); });
+levelUpBtn.addEventListener('click', () => { levelUpBtn.blur(); setStartLevel(startLevel + 1); });
 
 restartBtn.addEventListener('click', () => { restartBtn.blur(); init(); });
 menuBtn.addEventListener('click', () => { menuBtn.blur(); showMenu(); });

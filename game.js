@@ -923,6 +923,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'KeyP' || e.code === 'Escape') { if (!e.repeat) togglePause(); return; }
   if (paused) {
     // Teclado del menú de pausa; ninguna tecla de juego actúa mientras está abierto.
+    if (e.repeat && !e.code.startsWith('Arrow')) return;
     const d = digitOf(e.code);
     if (d === 1) togglePause();
     else if (d === 2) init();

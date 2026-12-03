@@ -91,6 +91,17 @@
       <div class="overlay-box">
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
+        <form id="record-form" class="record-form hidden" autocomplete="off">
+          <span class="label">¡Entras en el top! Tu nombre:</span>
+          <input type="text" id="record-name" maxlength="12" placeholder="Jugador" aria-label="Nombre" />
+          <button type="submit" id="record-save">Guardar</button>
+        </form>
+        <div id="records-box" class="records-box hidden">
+          <span class="label">RÉCORDS</span>
+          <table id="records" class="records"></table>
+          <p id="records-stats" class="records-stats"></p>
+          <button type="button" id="records-reset" class="records-reset">Borrar récords</button>
+        </div>
         <div id="mode-menu" class="menu hidden"></div>
         <div id="ability-menu" class="menu hidden"></div>
         <div id="overlay-actions" class="overlay-actions hidden">

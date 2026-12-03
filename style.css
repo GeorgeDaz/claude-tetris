@@ -382,3 +382,23 @@ kbd {
 .theme-switch[aria-checked="true"] .switch-thumb {
   transform: translateX(18px);
 }
+
+/* ---- Récords ---- */
+.record-form { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; max-width: 280px; }
+.record-form.hidden, .records-box.hidden { display: none; }
+.record-form input {
+  width: 130px; padding: 6px 8px; border-radius: 6px;
+  border: 1px solid var(--accent); background: transparent; color: inherit;
+  font-size: 14px;
+}
+.record-form button, .records-reset {
+  background: var(--accent); color: var(--on-accent); border: none; border-radius: 6px;
+  padding: 6px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.records-reset { background: transparent; color: inherit; border: 1px solid currentColor; opacity: 0.7; font-weight: 400; }
+.records-box { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.records { border-collapse: collapse; font-family: 'Courier New', Courier, monospace; font-size: 12px; min-width: 240px; }
+.records td { padding: 2px 8px; text-align: left; }
+.records tr.highlight { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.records-stats { font-size: 12px; margin: 0; opacity: 0.85; }
+.record-badge { margin: 0; font-weight: 800; color: var(--accent); letter-spacing: 2px; }

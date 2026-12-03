@@ -14,7 +14,7 @@ Open `index.html` in a browser, or serve the directory statically (e.g. `python 
 
 Three scripts/pages cooperate. `fx.js` and `game.js` are loaded by plain `<script>` tags (in that order), not as modules. `fx.js` is independent of game state and defines the globals `Sound` (Web Audio, all synthesized, mute persisted in `localStorage` `tetris-muted`) and `Fireworks` (own full-window `#fx-canvas`, own `requestAnimationFrame`). `game.js` holds all the logic as top-level functions sharing module-level `let` state (`board`, `current`, `queue`, `hold`, `score`, `lines`, `level`, `paused`, `gameOver`, `dropInterval`, `combo`, `b2b`, `energy`, `effects`, …).
 
-- `index.html` provides the DOM that `game.js` and `fx.js` look up by id at load time: `board`, `next-canvas`, `hold-canvas`, `queue-canvas`, `score`, `lines`, `level`, `combo`, `energy-bar`, `energy-fill`, `energy-hint`, `effects`, `mode-name`, `mode-progress`, `sound-label`, `overlay`, `overlay-title`, `overlay-score`, `mode-menu`, `ability-menu`, `overlay-actions`, `restart-btn`, `menu-btn`, `theme-toggle`, `theme-label`, `fx-canvas`. Renaming any of these ids breaks the game.
+- `index.html` provides the DOM that `game.js` and `fx.js` look up by id at load time: `board`, `next-canvas`, `hold-canvas`, `queue-canvas`, `score`, `lines`, `level`, `combo`, `energy-bar`, `energy-fill`, `energy-hint`, `effects`, `mode-name`, `mode-progress`, `sound-label`, `overlay`, `overlay-title`, `overlay-score`, `mode-menu`, `ability-menu`, `overlay-actions`, `record-form`, `record-name`, `records-box`, `records` (table), `records-stats`, `records-reset`, `restart-btn`, `menu-btn`, `theme-toggle`, `theme-label`, `fx-canvas`. Renaming any of these ids breaks the game.
 - `game.js` flow:
   - On load `resetState('classic')` builds a background board and `showMenu()` opens the mode menu. Picking a mode calls `init(modeId)`, which calls `resetState` and `startLoop`.
   - `loop` clamps `dt`, runs `tickEffects` (freeze/slow/preview timers, floating texts) and `tickMode`, drops the piece once `curInterval()` is exceeded (not while frozen), then `updateHUD` and `draw`. It only re-schedules itself while `!gameOver`; `endGame`/`winGame` set `gameOver`, so nothing keeps spawning after the end.
@@ -35,3 +35,7 @@ Three scripts/pages cooperate. `fx.js` and `game.js` are loaded by plain `<scrip
 ## Theme
 
 Colors live in CSS variables in `style.css` (`:root` is dark, `[data-theme="light"]` overrides). `game.js` `applyTheme` sets `document.documentElement.dataset.theme`, caches `--grid` into `gridColor` for `drawGrid`, and persists the choice in `localStorage` (`tetris-theme`, default `dark`). The `#theme-toggle` switch is mouse-only (`tabindex="-1"`, `mousedown` prevented) so it never takes focus or interferes with game keys.
+
+## Récords
+
+`localStorage` `tetris-records`: `{ top: [{ name, score, lines, combo, mode, date }] (máx 5, desc), bestCombo, maxLines }`. `loadRecords` valida la forma (datos corruptos → vacío). `maxCombo` es por partida (reset en `resetState`, actualizado en `scoreLock`). `endGame`/`winGame` llaman a `recordsOnEnd` (actualiza máximos y muestra `#record-form` si entra en el top); `showMenu` y el overlay `over`/`win` muestran `#records-box`. El `keydown` global ignora eventos cuyo target sea un `input`. Los nombres se pintan con `textContent`.

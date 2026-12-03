@@ -42,6 +42,13 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Fuegos artificiales con sonido** al llegar a 10.000, 20.000, 50.000 y 100.000 puntos, y después cada 100.000. Empiezan pequeños y crecen hasta el de 100.000.
+- **Combos**, **T-spin**, **B2B** y **Perfect Clear** con textos, destellos y sonido.
+- **Piezas especiales**: pentominós `+`, `U` e `Y`, single 1×1 tras un Tetris y un anillo 3×3 hueco.
+- **Power-ups** cada 8 líneas: Bomba, Rayo, Tinte, Gravedad y Congelar.
+- **Energía y habilidades**: ver las 5 siguientes, cambiar pieza, ralentizar, deshacer y reservar pieza (hold).
+- **6 modos**: Clásico, Sprint, Basura, Bloques fijos, Invisible y Rotación inversa.
+- **Sonido sintetizado** (Web Audio, sin archivos); la tecla `M` lo silencia.
 
 ---
 
@@ -85,12 +92,16 @@ Después abre `http://localhost:8000` en el navegador.
 | `↓`       | Soft drop (bajar más rápido)      |
 | `Espacio` | Hard drop (caída instantánea)     |
 | `P`       | Pausar / reanudar                 |
+| `E`       | Abrir habilidades (barra llena)   |
+| `1`–`5`   | Elegir habilidad / `1`–`6` modo   |
+| `Esc`     | Cerrar el menú de habilidades     |
+| `M`       | Silenciar / activar sonido        |
 
 ---
 
 ## Cómo funciona
 
-El juego se compone de tres archivos que cooperan:
+El juego se compone de varios archivos que cooperan (`index.html`, `style.css`, `fx.js` y `game.js`):
 
 ### 1. `index.html`
 
@@ -119,20 +130,23 @@ Contiene toda la lógica del juego. A grandes rasgos:
 - **Nivel y velocidad**: el nivel sube cada 10 líneas; la velocidad de caída se calcula como `max(100, 1000 − (level − 1) × 90)` milisegundos.
 - **Ghost piece** (`ghostY`): proyecta la posición final de la pieza actual hacia abajo y la dibuja con `globalAlpha = 0.2`.
 
+### 4. `fx.js`
+
+Sonido y fuegos artificiales, independientes del estado del juego. `Sound` sintetiza todo con Web Audio y `Fireworks` dibuja los cohetes en un canvas propio a pantalla completa, alrededor del tablero. `game.js` los usa a través de `Sound.play(...)` y `Fireworks.celebrate(nivel)`.
+
 ### Flujo del juego
 
 ```
-init()
-  ├─ createBoard()                  → matriz vacía
-  ├─ next = randomPiece()
-  ├─ spawn()                        → mueve next a current y genera nueva next
+init(modo)
+  ├─ resetState()                   → tablero, cola de piezas, contadores
+  ├─ spawn()                        → toma la siguiente pieza de la cola
   └─ requestAnimationFrame(loop)
         ↓
    loop(timestamp)
      ├─ acumula dt
      ├─ si dt ≥ dropInterval → baja la pieza o llama a lockPiece()
      ├─ draw()  (grid + tablero + ghost + pieza actual)
-     └─ requestAnimationFrame(loop)
+     └─ requestAnimationFrame(loop)   (solo mientras no haya terminado la partida)
 
    keydown → mover / rotar / soft-drop / hard-drop / pausa
 ```
@@ -159,7 +173,8 @@ Cuando una pieza recién generada ya colisiona al aparecer (`spawn`), se dispara
 03-tetris/
 ├── index.html      # Estructura del DOM y canvas
 ├── style.css       # Estilos del juego (dark theme)
-├── game.js         # Toda la lógica del Tetris (~300 líneas)
+├── fx.js           # Sonido y fuegos artificiales
+├── game.js         # Toda la lógica del Tetris
 └── README.md
 ```
 

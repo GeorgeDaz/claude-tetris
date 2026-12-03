@@ -6,39 +6,98 @@ const BLOCK = 30;
 
 const COLORS = [
   null,
-  '#4dd0e1', // I - cyan
-  '#ffd54f', // O - yellow
-  '#ba68c8', // T - purple
-  '#81c784', // S - green
-  '#e57373', // Z - red
-  '#90caf9', // J - light blue
-  '#ffb74d', // L - orange
+  '#4dd0e1', // 1 I - cyan
+  '#ffd54f', // 2 O - yellow
+  '#ba68c8', // 3 T - purple
+  '#81c784', // 4 S - green
+  '#e57373', // 5 Z - red
+  '#90caf9', // 6 J - light blue
+  '#ffb74d', // 7 L - orange
+  '#f06292', // 8 + (pentominó)
+  '#4db6ac', // 9 U (pentominó)
+  '#aed581', // 10 Y (pentominó)
+  '#fff176', // 11 single 1×1
+  '#ce93d8', // 12 anillo 3×3 hueco
+  '#ff7043', // 13 power-up bomba
+  '#ffee58', // 14 power-up rayo
+  '#ec407a', // 15 power-up tinte
+  '#8d6e63', // 16 power-up gravedad
+  '#80deea', // 17 power-up congelar
+  '#6b6b80', // 18 bloque gris (basura / pre-colocado)
 ];
 
 const PIECES = [
   null,
-  [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], // I
-  [[2,2],[2,2]],                               // O
-  [[0,3,0],[3,3,3],[0,0,0]],                  // T
-  [[0,4,4],[4,4,0],[0,0,0]],                  // S
-  [[5,5,0],[0,5,5],[0,0,0]],                  // Z
-  [[6,0,0],[6,6,6],[0,0,0]],                  // J
-  [[0,0,7],[7,7,7],[0,0,0]],                  // L
+  [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], // 1 I
+  [[2,2],[2,2]],                               // 2 O
+  [[0,3,0],[3,3,3],[0,0,0]],                  // 3 T
+  [[0,4,4],[4,4,0],[0,0,0]],                  // 4 S
+  [[5,5,0],[0,5,5],[0,0,0]],                  // 5 Z
+  [[6,0,0],[6,6,6],[0,0,0]],                  // 6 J
+  [[0,0,7],[7,7,7],[0,0,0]],                  // 7 L
+  [[0,8,0],[8,8,8],[0,8,0]],                  // 8 +
+  [[9,0,9],[9,9,9],[0,0,0]],                  // 9 U
+  [[0,10,0,0],[10,10,10,10],[0,0,0,0],[0,0,0,0]], // 10 Y
+  [[11]],                                      // 11 single
+  [[12,12,12],[12,0,12],[12,12,12]],          // 12 anillo
+  [[13]], [[14]], [[15]], [[16]], [[17]],     // 13–17 power-ups (1×1)
 ];
 
+const SINGLE = 11;
+const BOMB = 13, BOLT = 14, TINT = 15, GRAVITY_PU = 16, FREEZE = 17;
+const GARBAGE = 18;
+const PU_GLYPH = { 13: '💣', 14: '⚡', 15: '🎨', 16: '⬇️', 17: '❄️' };
+const PU_NAMES = { 13: '¡BOMBA!', 14: '¡RAYO!', 15: '¡TINTE!', 16: '¡GRAVEDAD!', 17: '¡CONGELADO!' };
+
 const LINE_SCORES = [0, 100, 300, 500, 800];
+const TSPIN_SCORES = [400, 800, 1200, 1600];
+const PERFECT_SCORES = [0, 800, 1200, 1800, 2000];
+
+const ENERGY_MAX = 100;
+const POWERUP_EVERY = 8;   // líneas entre power-ups
+const FREEZE_MS = 5000;
+const SLOW_MS = 10000;
+const SLOW_FACTOR = 2.5;
+const PREVIEW_MS = 30000;
+const QUEUE_SIZE = 5;
+
+const MODES = {
+  classic:   { name: 'Clásico',          goal: 'Sin límite' },
+  sprint:    { name: 'Sprint',           goal: '40 líneas en 2:00', targetLines: 40, timeLimit: 120000 },
+  garbage:   { name: 'Basura',           goal: 'Sobrevive 3:00 con basura cada 10 s', garbageEvery: 10000, surviveTime: 180000 },
+  fixed:     { name: 'Bloques fijos',    goal: 'Elimina todos los bloques grises', prefill: 8, clearGray: true },
+  invisible: { name: 'Invisible',        goal: '20 líneas con piezas invisibles', invisible: true, targetLines: 20 },
+  reverse:   { name: 'Rotación inversa', goal: '30 líneas; gira al revés desde el nivel 3', reverse: true, targetLines: 30 },
+};
+const MODE_ORDER = Object.keys(MODES);
 
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const nextCanvas = document.getElementById('next-canvas');
 const nextCtx = nextCanvas.getContext('2d');
+const holdCanvas = document.getElementById('hold-canvas');
+const holdCtx = holdCanvas.getContext('2d');
+const queueCanvas = document.getElementById('queue-canvas');
+const queueCtx = queueCanvas.getContext('2d');
 const scoreEl = document.getElementById('score');
 const linesEl = document.getElementById('lines');
 const levelEl = document.getElementById('level');
+const comboEl = document.getElementById('combo');
+const energyBar = document.getElementById('energy-bar');
+const energyFill = document.getElementById('energy-fill');
+const energyHint = document.getElementById('energy-hint');
+const effectsEl = document.getElementById('effects');
+const modeNameEl = document.getElementById('mode-name');
+const modeProgressEl = document.getElementById('mode-progress');
+const soundLabel = document.getElementById('sound-label');
 const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
+const modeMenu = document.getElementById('mode-menu');
+const abilityMenu = document.getElementById('ability-menu');
+const overlayActions = document.getElementById('overlay-actions');
 const restartBtn = document.getElementById('restart-btn');
+const menuBtn = document.getElementById('menu-btn');
 const themeToggle = document.getElementById('theme-toggle');
 const themeLabel = document.getElementById('theme-label');
 
@@ -65,16 +124,31 @@ function saveTheme(theme) {
   try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* ignore */ }
 }
 
-let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let board, current, queue, hold, holdUsed, score, lines, level, paused, gameOver,
+    lastTime, dropAccum, dropInterval, animId;
+let combo, b2b, energy, effects, floaters, flash, snapshot, powerGiven, lastMoveRotate;
+let modeId = 'classic', mode = MODES.classic, modeTime, garbageAccum, nextMilestone;
+let menuOpen = false, abilityOpen = false;
 
 function createBoard() {
   return Array.from({ length: ROWS }, () => new Array(COLS).fill(0));
 }
 
-function randomPiece() {
-  const type = Math.floor(Math.random() * 7) + 1;
+function pieceFromType(type) {
   const shape = PIECES[type].map(row => [...row]);
   return { type, shape, x: Math.floor(COLS / 2) - Math.floor(shape[0].length / 2), y: 0 };
+}
+
+function rollType() {
+  const r = Math.random();
+  const ringChance = level >= 3 ? 0.03 : 0;
+  if (r < ringChance) return 12;
+  if (level >= 2 && r < ringChance + 0.08) return 8 + Math.floor(Math.random() * 3);
+  return Math.floor(Math.random() * 7) + 1;
+}
+
+function refillQueue() {
+  while (queue.length < QUEUE_SIZE) queue.push(pieceFromType(rollType()));
 }
 
 function collide(shape, ox, oy) {
@@ -99,23 +173,138 @@ function rotateCW(shape) {
   return result;
 }
 
+function rotateCCW(shape) {
+  return rotateCW(rotateCW(rotateCW(shape)));
+}
+
 function tryRotate() {
-  const rotated = rotateCW(current.shape);
+  const reversed = mode.reverse && level >= 3;
+  const rotated = reversed ? rotateCCW(current.shape) : rotateCW(current.shape);
   const kicks = [0, -1, 1, -2, 2];
   for (const kick of kicks) {
     if (!collide(rotated, current.x + kick, current.y)) {
       current.shape = rotated;
       current.x += kick;
+      lastMoveRotate = true;
       return;
     }
   }
 }
 
+// --- Puntuación ---------------------------------------------------------
+
+function addScore(points) {
+  score += points;
+  checkMilestone();
+}
+
+function milestoneAfter(m) {
+  return m < 20000 ? 20000 : m < 50000 ? 50000 : m < 100000 ? 100000 : m + 100000;
+}
+
+// Si una jugada cruza varios hitos a la vez, se celebra solo el más alto.
+function checkMilestone() {
+  let reached = 0;
+  while (score >= nextMilestone) {
+    reached = nextMilestone;
+    nextMilestone = milestoneAfter(nextMilestone);
+  }
+  if (!reached) return;
+  const fxLevel = reached >= 100000 ? 4 : reached >= 50000 ? 3 : reached >= 20000 ? 2 : 1;
+  Fireworks.celebrate(fxLevel);
+  addFloater(`¡${reached.toLocaleString()}!`, '#ffd54f', 150, 34);
+}
+
+// --- Efectos en el tablero ---------------------------------------------
+
+function addFloater(text, color, y, size) {
+  floaters.push({ text, color, y, size: size || 22, life: 1400, max: 1400 });
+}
+
+function addFloaters(list) {
+  list.forEach(([text, color], i) => addFloater(text, color, 230 + i * 30));
+}
+
+function tickEffects(dt) {
+  for (const key of ['freeze', 'slow', 'preview']) {
+    if (effects[key] <= 0) continue;
+    effects[key] = Math.max(0, effects[key] - dt);
+    if (key === 'preview' && effects.preview === 0) drawSide();
+  }
+  floaters = floaters.filter(f => {
+    f.life -= dt;
+    f.y -= dt * 0.03;
+    return f.life > 0;
+  });
+  flash = Math.max(0, flash - dt / 400);
+}
+
+function curInterval() {
+  return dropInterval * (effects.slow > 0 ? SLOW_FACTOR : 1);
+}
+
+// --- Bloqueo de pieza ---------------------------------------------------
+
+// Escribe la pieza en el tablero. Los power-ups no dejan celdas: su efecto se aplica en applyPowerUp.
+// Devuelve true si alguna celda queda por encima del tablero (bloqueo fuera de juego).
 function merge() {
+  if (current.type >= BOMB && current.type <= FREEZE) return false;
+  let toppedOut = false;
   for (let r = 0; r < current.shape.length; r++)
-    for (let c = 0; c < current.shape[r].length; c++)
-      if (current.shape[r][c])
-        board[current.y + r][current.x + c] = current.shape[r][c];
+    for (let c = 0; c < current.shape[r].length; c++) {
+      if (!current.shape[r][c]) continue;
+      const ny = current.y + r;
+      if (ny < 0) { toppedOut = true; continue; }
+      board[ny][current.x + c] = current.shape[r][c];
+    }
+  return toppedOut;
+}
+
+function isTSpin() {
+  if (current.type !== 3 || !lastMoveRotate) return false;
+  const occupied = (r, c) => r < 0 || r >= ROWS || c < 0 || c >= COLS || board[r][c] !== 0;
+  const { x, y } = current;
+  const corners = [occupied(y, x), occupied(y, x + 2), occupied(y + 2, x), occupied(y + 2, x + 2)];
+  return corners.filter(Boolean).length >= 3;
+}
+
+function applyPowerUp(type, px, py) {
+  let destroyed = 0;
+  const clearCell = (r, c) => {
+    if (r >= 0 && r < ROWS && c >= 0 && c < COLS && board[r][c]) { board[r][c] = 0; destroyed++; }
+  };
+  switch (type) {
+    case BOMB:
+      for (let dr = -1; dr <= 1; dr++)
+        for (let dc = -1; dc <= 1; dc++) clearCell(py + dr, px + dc);
+      break;
+    case BOLT:
+      for (let c = 0; c < COLS; c++) clearCell(py, c);
+      for (let r = 0; r < ROWS; r++) clearCell(r, px);
+      break;
+    case TINT: {
+      const below = py + 1 < ROWS ? board[py + 1][px] : 0;
+      if (below)
+        for (let r = 0; r < ROWS; r++)
+          for (let c = 0; c < COLS; c++)
+            if (board[r][c] === below) clearCell(r, c);
+      break;
+    }
+    case GRAVITY_PU:
+      for (let c = 0; c < COLS; c++) {
+        const col = [];
+        for (let r = ROWS - 1; r >= 0; r--) if (board[r][c]) col.push(board[r][c]);
+        for (let r = ROWS - 1, i = 0; r >= 0; r--, i++) board[r][c] = col[i] || 0;
+      }
+      break;
+    case FREEZE:
+      effects.freeze = FREEZE_MS;
+      break;
+  }
+  Sound.play('power', type);
+  addFloater(PU_NAMES[type], COLORS[type], 200, 24);
+  flash = Math.max(flash, 0.6);
+  if (destroyed) addScore(destroyed * 10 * level);
 }
 
 function clearLines() {
@@ -128,14 +317,116 @@ function clearLines() {
       r++;
     }
   }
-  if (cleared) {
-    lines += cleared;
-    score += (LINE_SCORES[cleared] || 0) * level;
-    level = Math.floor(lines / 10) + 1;
-    dropInterval = Math.max(100, 1000 - (level - 1) * 90);
-    updateHUD();
+  return cleared;
+}
+
+function scoreLock(cleared, tspin) {
+  const labels = [];
+  if (!cleared) {
+    combo = 0;
+    if (tspin) {
+      addScore(TSPIN_SCORES[0] * level);
+      labels.push(['T-SPIN', '#ba68c8']);
+      Sound.play('tspin');
+      flash = Math.max(flash, 0.6);
+    } else {
+      Sound.play('lock');
+    }
+    addFloaters(labels);
+    return;
+  }
+
+  lines += cleared;
+  level = Math.floor(lines / 10) + 1;
+  dropInterval = Math.max(100, 1000 - (level - 1) * 90);
+
+  const tetris = cleared >= 4;
+  let base = tspin ? TSPIN_SCORES[Math.min(cleared, 3)] : LINE_SCORES[Math.min(cleared, 4)];
+  if (tspin) labels.push([`T-SPIN ${['', 'SINGLE', 'DOUBLE', 'TRIPLE'][Math.min(cleared, 3)]}`, '#ba68c8']);
+  else if (tetris) labels.push(['¡TETRIS!', '#4dd0e1']);
+
+  if (tspin || tetris) {
+    if (b2b) { base = Math.floor(base * 1.5); labels.push(['B2B ×1.5', '#ffd54f']); }
+    b2b = true;
+  } else {
+    b2b = false;
+  }
+
+  const mult = combo + 1;
+  if (mult >= 2) labels.push([`COMBO x${mult}`, '#ffb74d']);
+  combo++;
+
+  let points = base * level * mult;
+  const perfect = board.every(row => row.every(v => v === 0));
+  if (perfect) {
+    points += PERFECT_SCORES[Math.min(cleared, 4)] * level;
+    labels.push(['¡PERFECT CLEAR!', '#81c784']);
+  }
+  addScore(points);
+
+  const before = energy;
+  energy = Math.min(ENERGY_MAX, energy + 10 * cleared + (tetris ? 10 : 0));
+  if (before < ENERGY_MAX && energy >= ENERGY_MAX) Sound.play('ready');
+
+  if (perfect) Sound.play('perfect');
+  else if (tspin) Sound.play('tspin');
+  else if (tetris) Sound.play('tetris');
+  else Sound.play('line', cleared);
+  if (mult >= 2) Sound.play('combo', mult);
+  if (perfect || tspin || tetris) flash = Math.max(flash, 1);
+  else if (mult >= 2) flash = Math.max(flash, 0.5);
+  addFloaters(labels);
+
+  // Recompensas en la cola: single tras un Tetris y un power-up cada POWERUP_EVERY líneas.
+  if (tetris) queue.unshift(pieceFromType(SINGLE));
+  while (lines >= (powerGiven + 1) * POWERUP_EVERY) {
+    powerGiven++;
+    queue.unshift(pieceFromType(BOMB + Math.floor(Math.random() * 5)));
   }
 }
+
+function saveSnapshot() {
+  snapshot = {
+    board: board.map(row => row.slice()),
+    score, lines, level, combo, b2b, hold, holdUsed, powerGiven, dropInterval,
+    queue: queue.slice(),
+    type: current.type,
+  };
+}
+
+function undoLast() {
+  const s = snapshot;
+  if (!s) return;
+  snapshot = null;
+  board = s.board;
+  score = s.score; lines = s.lines; level = s.level;
+  combo = s.combo; b2b = s.b2b; powerGiven = s.powerGiven; dropInterval = s.dropInterval;
+  hold = s.hold; holdUsed = s.holdUsed;
+  queue = s.queue;
+  current = pieceFromType(s.type);
+  floaters = [];
+  dropAccum = 0;
+  lastMoveRotate = false;
+  if (collide(current.shape, current.x, current.y)) endGame();
+  drawSide();
+}
+
+function lockPiece() {
+  saveSnapshot();
+  const tspin = isTSpin();
+  const { type, x, y } = current;
+  const toppedOut = merge();
+  if (type >= BOMB && type <= FREEZE) applyPowerUp(type, x, y);
+  if (toppedOut) { endGame(); return; }
+  const cleared = clearLines();
+  scoreLock(cleared, tspin);
+  if (mode.targetLines && lines >= mode.targetLines) { winGame(); return; }
+  if (mode.clearGray && !hasGray()) { winGame(); return; }
+  holdUsed = false;
+  spawn();
+}
+
+// --- Movimiento ---------------------------------------------------------
 
 function ghostY() {
   let gy = current.y;
@@ -145,7 +436,8 @@ function ghostY() {
 
 function hardDrop() {
   const gy = ghostY();
-  score += (gy - current.y) * 2;
+  addScore((gy - current.y) * 2);
+  if (gy !== current.y) lastMoveRotate = false;
   current.y = gy;
   lockPiece();
 }
@@ -153,32 +445,182 @@ function hardDrop() {
 function softDrop() {
   if (!collide(current.shape, current.x, current.y + 1)) {
     current.y++;
-    score += 1;
+    lastMoveRotate = false;
+    addScore(1);
     updateHUD();
   } else {
     lockPiece();
   }
 }
 
-function lockPiece() {
-  merge();
-  clearLines();
-  spawn();
-}
-
 function spawn() {
-  current = next;
-  next = randomPiece();
+  current = queue.shift();
+  refillQueue();
+  lastMoveRotate = false;
   if (collide(current.shape, current.x, current.y)) {
     endGame();
   }
-  drawNext();
+  drawSide();
+}
+
+// --- Habilidades --------------------------------------------------------
+
+// Busca otro tetrominó al azar que quepa en la posición actual (con wall kicks).
+function findSwap() {
+  const types = [1, 2, 3, 4, 5, 6, 7].filter(t => t !== current.type);
+  for (let i = types.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [types[i], types[j]] = [types[j], types[i]];
+  }
+  for (const t of types) {
+    const p = pieceFromType(t);
+    for (const kick of [0, -1, 1, -2, 2]) {
+      const x = current.x + kick;
+      if (!collide(p.shape, x, current.y)) { p.x = x; p.y = current.y; return p; }
+    }
+  }
+  return null;
+}
+
+function useHold() {
+  const held = hold;
+  hold = pieceFromType(current.type);
+  holdUsed = true;
+  dropAccum = 0;
+  if (held) {
+    current = pieceFromType(held.type);
+    lastMoveRotate = false;
+    if (collide(current.shape, current.x, current.y)) endGame();
+    drawSide();
+  } else {
+    spawn();
+  }
+  Sound.play('hold');
+}
+
+const ABILITIES = [
+  { name: 'Ver siguientes 5', desc: 'Cola completa durante 30 s',
+    ok: () => true,
+    run() { effects.preview = PREVIEW_MS; drawSide(); } },
+  { name: 'Cambiar pieza', desc: 'La pieza actual por otra al azar',
+    ok: () => findSwap() !== null,
+    run() { current = findSwap(); lastMoveRotate = false; dropAccum = 0; } },
+  { name: 'Ralentizar', desc: 'Caída más lenta durante 10 s',
+    ok: () => true,
+    run() { effects.slow = SLOW_MS; } },
+  { name: 'Deshacer', desc: 'Revierte la última colocación',
+    ok: () => snapshot !== null,
+    run() { undoLast(); } },
+  { name: 'Reservar pieza', desc: 'Guarda o intercambia con el hold',
+    ok: () => !holdUsed,
+    run() { useHold(); } },
+];
+
+function openAbilityMenu() {
+  if (energy < ENERGY_MAX || paused || gameOver) return;
+  paused = true;
+  abilityOpen = true;
+  cancelAnimationFrame(animId);
+  [...abilityMenu.children].forEach((btn, i) => { btn.disabled = !ABILITIES[i].ok(); });
+  showOverlay('ability', 'HABILIDADES', 'Elige una (1-5) · Esc cancela');
+}
+
+function closeAbilityMenu() {
+  abilityOpen = false;
+  paused = false;
+  overlay.classList.add('hidden');
+  draw();
+  startLoop();
+}
+
+function chooseAbility(i) {
+  const ability = ABILITIES[i];
+  if (!ability || !ability.ok()) return;
+  energy = 0;
+  ability.run();
+  Sound.play('ability');
+  updateHUD();
+  if (gameOver) { abilityOpen = false; draw(); return; }
+  closeAbilityMenu();
+}
+
+// --- Modos --------------------------------------------------------------
+
+function hasGray() {
+  return board.some(row => row.includes(GARBAGE));
+}
+
+function prefillGray(rows) {
+  for (let r = ROWS - rows; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) board[r][c] = Math.random() < 0.55 ? GARBAGE : 0;
+    board[r][Math.floor(Math.random() * COLS)] = 0; // nunca una fila completa
+  }
+}
+
+function addGarbageRow() {
+  if (board[0].some(v => v)) { endGame(); return; }
+  const hole = Math.floor(Math.random() * COLS);
+  board.shift();
+  board.push(Array.from({ length: COLS }, (_, c) => (c === hole ? 0 : GARBAGE)));
+  // La pila sube: si la pieza actual queda solapada, se sube con ella.
+  for (let i = 0; i < 4 && collide(current.shape, current.x, current.y); i++) current.y--;
+  snapshot = null;
+  Sound.play('garbage');
+  if (collide(current.shape, current.x, current.y)) endGame();
+}
+
+function tickMode(dt) {
+  modeTime += dt;
+  if (mode.timeLimit && modeTime >= mode.timeLimit) { endGame('¡TIEMPO!'); return; }
+  if (mode.surviveTime && modeTime >= mode.surviveTime) { winGame(); return; }
+  if (mode.garbageEvery) {
+    garbageAccum += dt;
+    if (garbageAccum >= mode.garbageEvery) { garbageAccum = 0; addGarbageRow(); }
+  }
+}
+
+function fmtTime(ms) {
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function progressText() {
+  const parts = [];
+  if (mode.targetLines) parts.push(`${Math.min(lines, mode.targetLines)}/${mode.targetLines} líneas`);
+  if (mode.clearGray) parts.push(`${board.reduce((n, row) => n + row.filter(v => v === GARBAGE).length, 0)} grises`);
+  if (mode.timeLimit) parts.push(fmtTime(Math.max(0, mode.timeLimit - modeTime)));
+  else if (mode.surviveTime) parts.push(fmtTime(Math.max(0, mode.surviveTime - modeTime)));
+  else parts.push(fmtTime(modeTime));
+  if (mode.reverse) parts.push(level >= 3 ? '⟲ rotación inversa' : 'inversa desde nivel 3');
+  return parts.join('\n');
+}
+
+function effectsText() {
+  const parts = [];
+  if (effects.freeze > 0) parts.push(`❄ ${(effects.freeze / 1000).toFixed(1)}s`);
+  if (effects.slow > 0) parts.push(`⏳ ${Math.ceil(effects.slow / 1000)}s`);
+  if (effects.preview > 0) parts.push(`👁 ${Math.ceil(effects.preview / 1000)}s`);
+  return parts.length ? parts.join('  ') : '—';
+}
+
+// --- HUD y dibujo -------------------------------------------------------
+
+function setText(el, value) {
+  const text = String(value);
+  if (el.textContent !== text) el.textContent = text;
 }
 
 function updateHUD() {
-  scoreEl.textContent = score.toLocaleString();
-  linesEl.textContent = lines;
-  levelEl.textContent = level;
+  setText(scoreEl, score.toLocaleString());
+  setText(linesEl, lines);
+  setText(levelEl, level);
+  setText(comboEl, combo + (b2b ? ' · B2B' : ''));
+  energyFill.style.width = `${energy}%`;
+  energyBar.classList.toggle('full', energy >= ENERGY_MAX);
+  setText(energyHint, energy >= ENERGY_MAX ? '¡LISTO! Pulsa E' : `${energy}%`);
+  setText(effectsEl, effectsText());
+  setText(modeNameEl, mode.name);
+  setText(modeProgressEl, progressText());
 }
 
 function drawBlock(context, x, y, colorIndex, size, alpha) {
@@ -190,6 +632,14 @@ function drawBlock(context, x, y, colorIndex, size, alpha) {
   // highlight
   context.fillStyle = 'rgba(255,255,255,0.12)';
   context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+  const glyph = PU_GLYPH[colorIndex];
+  if (glyph) {
+    context.fillStyle = '#000';
+    context.font = `${Math.floor(size * 0.62)}px "Segoe UI Emoji", "Apple Color Emoji", system-ui, sans-serif`;
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(glyph, x * size + size / 2, y * size + size / 2 + 1);
+  }
   context.globalAlpha = 1;
 }
 
@@ -214,117 +664,273 @@ function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawGrid();
 
-  // board
-  for (let r = 0; r < ROWS; r++)
-    for (let c = 0; c < COLS; c++)
-      drawBlock(ctx, c, r, board[r][c], BLOCK);
+  // En el modo Invisible el tablero y la sombra solo se revelan al terminar.
+  const hidden = mode.invisible && !gameOver;
 
-  // ghost
-  const gy = ghostY();
-  for (let r = 0; r < current.shape.length; r++)
-    for (let c = 0; c < current.shape[r].length; c++)
-      if (current.shape[r][c])
-        drawBlock(ctx, current.x + c, gy + r, current.shape[r][c], BLOCK, 0.2);
+  if (!hidden) {
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++)
+        drawBlock(ctx, c, r, board[r][c], BLOCK);
+
+    // ghost
+    const gy = ghostY();
+    for (let r = 0; r < current.shape.length; r++)
+      for (let c = 0; c < current.shape[r].length; c++)
+        if (current.shape[r][c])
+          drawBlock(ctx, current.x + c, gy + r, current.shape[r][c], BLOCK, 0.2);
+  }
 
   // current piece
   for (let r = 0; r < current.shape.length; r++)
     for (let c = 0; c < current.shape[r].length; c++)
       drawBlock(ctx, current.x + c, current.y + r, current.shape[r][c], BLOCK);
+
+  if (flash > 0) {
+    ctx.fillStyle = `rgba(255, 214, 102, ${(flash * 0.3).toFixed(3)})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  for (const f of floaters) {
+    ctx.globalAlpha = Math.min(1, (f.life / f.max) * 2);
+    ctx.font = `800 ${f.size}px system-ui, sans-serif`;
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.strokeText(f.text, canvas.width / 2, f.y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, canvas.width / 2, f.y);
+  }
+  ctx.globalAlpha = 1;
 }
 
-function drawNext() {
-  const NB = 30;
-  nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
-  const shape = next.shape;
+function drawPieceBox(context, piece, px, py, cell) {
+  const shape = piece.shape;
   const offX = Math.floor((4 - shape[0].length) / 2);
   const offY = Math.floor((4 - shape.length) / 2);
+  context.save();
+  context.translate(px, py);
   for (let r = 0; r < shape.length; r++)
     for (let c = 0; c < shape[r].length; c++)
-      drawBlock(nextCtx, offX + c, offY + r, shape[r][c], NB);
+      drawBlock(context, offX + c, offY + r, shape[r][c], cell);
+  context.restore();
 }
 
-function endGame() {
+// NEXT, HOLD y (mientras dura la habilidad) la cola de las 5 siguientes.
+function drawSide() {
+  nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+  drawPieceBox(nextCtx, queue[0], 0, 0, 30);
+
+  holdCtx.clearRect(0, 0, holdCanvas.width, holdCanvas.height);
+  if (hold) drawPieceBox(holdCtx, hold, 0, 0, 30);
+  holdCanvas.classList.toggle('locked', holdUsed);
+
+  const showQueue = effects.preview > 0;
+  queueCanvas.classList.toggle('hidden', !showQueue);
+  if (showQueue) {
+    queueCtx.clearRect(0, 0, queueCanvas.width, queueCanvas.height);
+    for (let i = 0; i < QUEUE_SIZE; i++)
+      drawPieceBox(queueCtx, queue[i], (queueCanvas.width - 40) / 2, i * 40, 10);
+  }
+}
+
+// --- Estados de partida y overlay ---------------------------------------
+
+function showOverlay(kind, title, text) {
+  overlayTitle.textContent = title;
+  overlayScore.textContent = text || '';
+  overlayTitle.classList.toggle('win', kind === 'win' || kind === 'menu' || kind === 'ability');
+  modeMenu.classList.toggle('hidden', kind !== 'menu');
+  abilityMenu.classList.toggle('hidden', kind !== 'ability');
+  overlayActions.classList.toggle('hidden', kind !== 'over' && kind !== 'win');
+  overlay.classList.remove('hidden');
+}
+
+function showMenu() {
+  menuOpen = true;
+  cancelAnimationFrame(animId);
+  showOverlay('menu', 'TETRIS', 'Elige un modo (1-6)');
+}
+
+function endGame(title = 'GAME OVER') {
+  if (gameOver) return;
   gameOver = true;
   cancelAnimationFrame(animId);
-  overlayTitle.textContent = 'GAME OVER';
-  overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
-  overlay.classList.remove('hidden');
+  Sound.play('over');
+  showOverlay('over', title, `Puntuación: ${score.toLocaleString()}`);
+}
+
+function winGame() {
+  if (gameOver) return;
+  gameOver = true;
+  cancelAnimationFrame(animId);
+  Sound.play('win');
+  Fireworks.celebrate(3);
+  showOverlay('win', '¡OBJETIVO CUMPLIDO!', `Tiempo: ${fmtTime(modeTime)} · Puntuación: ${score.toLocaleString()}`);
+}
+
+function startLoop() {
+  cancelAnimationFrame(animId);
+  lastTime = performance.now();
+  animId = requestAnimationFrame(loop);
 }
 
 function togglePause() {
   if (gameOver) return;
   paused = !paused;
   if (!paused) {
-    lastTime = performance.now();
-    loop(lastTime);
+    overlay.classList.add('hidden');
+    startLoop();
   } else {
     cancelAnimationFrame(animId);
-    overlayTitle.textContent = 'PAUSA';
-    overlayScore.textContent = '';
-    overlay.classList.remove('hidden');
+    showOverlay('pause', 'PAUSA', '');
   }
 }
 
 function loop(ts) {
-  const dt = ts - lastTime;
+  const dt = Math.min(ts - lastTime, 250);
   lastTime = ts;
-  dropAccum += dt;
-  if (dropAccum >= dropInterval) {
-    dropAccum = 0;
-    if (!collide(current.shape, current.x, current.y + 1)) {
-      current.y++;
-    } else {
-      lockPiece();
+  tickEffects(dt);
+  tickMode(dt);
+  if (!gameOver && effects.freeze <= 0) {
+    dropAccum += dt;
+    if (dropAccum >= curInterval()) {
+      dropAccum = 0;
+      if (!collide(current.shape, current.x, current.y + 1)) {
+        current.y++;
+        lastMoveRotate = false;
+      } else {
+        lockPiece();
+      }
     }
   }
+  updateHUD();
   draw();
   if (!gameOver) animId = requestAnimationFrame(loop);
 }
 
-function init() {
+function resetState(id) {
+  modeId = id;
+  mode = MODES[id];
   board = createBoard();
+  if (mode.prefill) prefillGray(mode.prefill);
   score = 0;
   lines = 0;
   level = 1;
   paused = false;
   gameOver = false;
+  abilityOpen = false;
   dropInterval = 1000;
   dropAccum = 0;
-  lastTime = performance.now();
-  next = randomPiece();
+  combo = 0;
+  b2b = false;
+  energy = 0;
+  hold = null;
+  holdUsed = false;
+  effects = { freeze: 0, slow: 0, preview: 0 };
+  floaters = [];
+  flash = 0;
+  snapshot = null;
+  powerGiven = 0;
+  lastMoveRotate = false;
+  modeTime = 0;
+  garbageAccum = 0;
+  nextMilestone = 10000;
+  queue = [];
+  refillQueue();
   spawn();
   updateHUD();
+  Fireworks.clear();
+}
+
+function init(id = modeId) {
+  resetState(id);
+  menuOpen = false;
   overlay.classList.add('hidden');
-  cancelAnimationFrame(animId);
-  animId = requestAnimationFrame(loop);
+  startLoop();
+}
+
+function digitOf(code) {
+  const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+  return m ? Number(m[1]) : 0;
+}
+
+function toggleMute() {
+  const muted = Sound.toggleMute();
+  soundLabel.textContent = muted ? 'SONIDO: NO [M]' : 'SONIDO: SÍ [M]';
 }
 
 document.addEventListener('keydown', e => {
-  if (e.code === 'KeyP') { togglePause(); return; }
+  Sound.unlock();
+  if (e.code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
+  if (menuOpen) {
+    const id = MODE_ORDER[digitOf(e.code) - 1];
+    if (id) init(id);
+    return;
+  }
+  if (abilityOpen) {
+    if (e.code === 'Escape') closeAbilityMenu();
+    else if (digitOf(e.code)) chooseAbility(digitOf(e.code) - 1);
+    return;
+  }
+  if (e.code === 'KeyP') { if (!e.repeat) togglePause(); return; }
   if (paused || gameOver) return;
   switch (e.code) {
     case 'ArrowLeft':
-      if (!collide(current.shape, current.x - 1, current.y)) current.x--;
+      e.preventDefault();
+      if (!collide(current.shape, current.x - 1, current.y)) { current.x--; lastMoveRotate = false; }
       break;
     case 'ArrowRight':
-      if (!collide(current.shape, current.x + 1, current.y)) current.x++;
+      e.preventDefault();
+      if (!collide(current.shape, current.x + 1, current.y)) { current.x++; lastMoveRotate = false; }
       break;
     case 'ArrowDown':
+      e.preventDefault();
       softDrop();
       break;
     case 'ArrowUp':
     case 'KeyX':
+      e.preventDefault();
       tryRotate();
       break;
     case 'Space':
       e.preventDefault();
       hardDrop();
       break;
+    case 'KeyE':
+      if (!e.repeat) openAbilityMenu();
+      break;
   }
-  updateHUD();
+  if (!gameOver) updateHUD();
 });
 
-restartBtn.addEventListener('click', init);
+document.addEventListener('pointerdown', () => Sound.unlock());
+
+// Menús generados desde MODES y ABILITIES. Los botones sueltan el foco al pulsarse para que
+// Space (hard drop) nunca los vuelva a activar.
+function buildMenu(container, items, onPick) {
+  items.forEach((item, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'menu-btn';
+    const title = document.createElement('span');
+    title.className = 'menu-title';
+    title.textContent = `${i + 1}. ${item.name}`;
+    const desc = document.createElement('span');
+    desc.className = 'menu-desc';
+    desc.textContent = item.desc || item.goal;
+    btn.append(title, desc);
+    btn.addEventListener('click', () => { btn.blur(); onPick(i); });
+    container.appendChild(btn);
+  });
+}
+
+buildMenu(modeMenu, MODE_ORDER.map(id => MODES[id]), i => init(MODE_ORDER[i]));
+buildMenu(abilityMenu, ABILITIES, chooseAbility);
+
+restartBtn.addEventListener('click', () => { restartBtn.blur(); init(); });
+menuBtn.addEventListener('click', () => { menuBtn.blur(); showMenu(); });
 
 // Switch de tema: solo con el mouse. No recibe foco, así el teclado del juego no se ve afectado.
 themeToggle.addEventListener('mousedown', e => e.preventDefault());
@@ -335,5 +941,9 @@ themeToggle.addEventListener('click', () => {
 });
 
 applyTheme(loadTheme());
+soundLabel.textContent = Sound.isMuted() ? 'SONIDO: NO [M]' : 'SONIDO: SÍ [M]';
 
-init();
+// Al cargar se prepara un tablero de fondo y se muestra el menú de modos.
+resetState('classic');
+draw();
+showMenu();

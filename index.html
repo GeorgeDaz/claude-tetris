@@ -10,6 +10,39 @@
   <h1 class="game-title">TETRIS</h1>
   <div class="wrapper">
     <div class="game-container">
+      <aside class="panel panel-left">
+        <div class="panel-section">
+          <span class="label">HOLD</span>
+          <canvas id="hold-canvas" width="120" height="120"></canvas>
+        </div>
+
+        <div class="panel-section">
+          <span class="label">ENERGÍA</span>
+          <div id="energy-bar" class="energy-bar"><div id="energy-fill" class="energy-fill"></div></div>
+          <span class="small" id="energy-hint">0%</span>
+        </div>
+
+        <div class="panel-section">
+          <span class="label">MODO</span>
+          <span class="small strong" id="mode-name">Clásico</span>
+          <span class="small pre" id="mode-progress"></span>
+        </div>
+
+        <div class="panel-section">
+          <span class="label">COMBO</span>
+          <span class="small strong" id="combo">0</span>
+        </div>
+
+        <div class="panel-section">
+          <span class="label">EFECTOS</span>
+          <span class="small" id="effects">—</span>
+        </div>
+
+        <div class="panel-section">
+          <canvas id="queue-canvas" class="hidden" width="120" height="200"></canvas>
+        </div>
+      </aside>
+
       <canvas id="board" width="300" height="600"></canvas>
 
       <aside class="panel">
@@ -38,7 +71,9 @@
             <li><kbd>↑</kbd> rotar</li>
             <li><kbd>↓</kbd> bajar</li>
             <li><kbd>Space</kbd> caída</li>
+            <li><kbd>E</kbd> habilidades</li>
             <li><kbd>P</kbd> pausa</li>
+            <li><kbd>M</kbd> sonido</li>
           </ul>
         </div>
 
@@ -47,6 +82,7 @@
             <span class="switch-track"><span class="switch-thumb"></span></span>
             <span class="label" id="theme-label">MODO OSCURO</span>
           </button>
+          <span class="label" id="sound-label">SONIDO: SÍ [M]</span>
         </div>
       </aside>
     </div>
@@ -55,11 +91,19 @@
       <div class="overlay-box">
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
-        <button id="restart-btn">Reiniciar</button>
+        <div id="mode-menu" class="menu hidden"></div>
+        <div id="ability-menu" class="menu hidden"></div>
+        <div id="overlay-actions" class="overlay-actions hidden">
+          <button type="button" id="restart-btn">Reiniciar</button>
+          <button type="button" id="menu-btn">Menú</button>
+        </div>
       </div>
     </div>
   </div>
 
+  <canvas id="fx-canvas"></canvas>
+
+  <script src="fx.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

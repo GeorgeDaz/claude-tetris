@@ -4,7 +4,7 @@ const COLS = 10;
 const ROWS = 20;
 const BLOCK = 30;
 
-const COLORS = [
+const RETRO_COLORS = [
   null,
   '#4dd0e1', // 1 I - cyan
   '#ffd54f', // 2 O - yellow
@@ -26,6 +26,20 @@ const COLORS = [
   '#6b6b80', // 18 bloque gris (basura / pre-colocado)
 ];
 
+// Paletas por skin (19 entradas, mismos indices que PIECES). COLORS apunta a la de la skin activa.
+const SKIN_PALETTES = {
+  retro: RETRO_COLORS,
+  neon: [null, '#00f0ff', '#fff200', '#d500ff', '#39ff14', '#ff1744', '#2979ff', '#ff9100', '#ff2d95', '#00ffb3',
+    '#b6ff00', '#ffe600', '#e040fb', '#ff5722', '#ffff00', '#ff1493', '#c58b5a', '#7df9ff', '#8a8aa8'],
+  pastel: [null, '#a8e6ef', '#fff1b8', '#d9b8ec', '#b9e8bf', '#f5b7b7', '#bcd9f5', '#fbd3a3', '#f7bcd0', '#a9ded8',
+    '#d4ecb8', '#fff6c0', '#e6cdf0', '#ffb8a1', '#fff3a0', '#f5b0c8', '#cdb7ac', '#bdeff2', '#c4c4d2'],
+  pixel: [null, '#29b6f6', '#fbc02d', '#8e44ad', '#43a047', '#e53935', '#3f51b5', '#fb8c00', '#d81b60', '#00897b',
+    '#7cb342', '#fdd835', '#ab47bc', '#f4511e', '#ffd600', '#c2185b', '#6d4c41', '#26c6da', '#757575'],
+};
+const SKIN_ORDER = ['retro', 'neon', 'pastel', 'pixel'];
+const SKIN_NAMES = { retro: 'RETRO', neon: 'NEON', pastel: 'PASTEL', pixel: 'PIXEL' };
+let COLORS = RETRO_COLORS;
+let skinId = 'retro';
 const PIECES = [
   null,
   [[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], // 1 I
@@ -112,6 +126,30 @@ function applyTheme(theme) {
   gridColor = getComputedStyle(document.documentElement).getPropertyValue('--grid').trim() || gridColor;
 }
 
+const SKIN_KEY = 'tetris-skin';
+const skinToggle = document.getElementById('skin-toggle');
+const skinLabel = document.getElementById('skin-label');
+
+function loadSkin() {
+  try {
+    const s = localStorage.getItem(SKIN_KEY);
+    return SKIN_PALETTES[s] ? s : 'retro';
+  } catch (e) {
+    return 'retro';
+  }
+}
+
+function applySkin(id) {
+  if (!SKIN_PALETTES[id]) id = 'retro';
+  skinId = id;
+  COLORS = SKIN_PALETTES[id];
+  document.documentElement.dataset.skin = id;
+  skinLabel.textContent = 'SKIN: ' + SKIN_NAMES[id];
+  gridColor = getComputedStyle(document.documentElement).getPropertyValue('--grid').trim() || gridColor;
+  try { localStorage.setItem(SKIN_KEY, id); } catch (e) { /* ignore */ }
+  // Puede no haber partida aun (carga inicial): solo redibuja con estado listo.
+  if (board && current && queue) { draw(); drawSide(); }
+}
 function loadTheme() {
   try {
     return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark';
@@ -623,26 +661,79 @@ function updateHUD() {
   setText(modeProgressEl, progressText());
 }
 
+// Estilos de bloque por skin: pintan solo el cuerpo; drawBlock aplica alpha y glifos.
+const BLOCK_STYLES = {
+  retro(context, px, py, size, color) {
+    context.fillStyle = color;
+    context.fillRect(px + 1, py + 1, size - 2, size - 2);
+    context.fillStyle = 'rgba(255,255,255,0.12)';
+    context.fillRect(px + 1, py + 1, size - 2, Math.max(2, size * 0.13));
+  },
+  neon(context, px, py, size, color) {
+    const w = size - 4;
+    context.shadowColor = color;
+    context.shadowBlur = Math.max(4, size * 0.4);
+    context.fillStyle = 'rgba(0,0,0,0.85)';
+    context.fillRect(px + 2, py + 2, w, w);
+    context.strokeStyle = color;
+    context.lineWidth = Math.max(1.5, size * 0.07);
+    context.strokeRect(px + 2.5, py + 2.5, w - 1, w - 1);
+    context.fillStyle = color;
+    context.globalAlpha *= 0.35;
+    context.fillRect(px + size * 0.3, py + size * 0.3, size * 0.4, size * 0.4);
+  },
+  pastel(context, px, py, size, color) {
+    const r = size * 0.28;
+    context.fillStyle = color;
+    context.beginPath();
+    context.moveTo(px + 1 + r, py + 1);
+    context.arcTo(px + size - 1, py + 1, px + size - 1, py + size - 1, r);
+    context.arcTo(px + size - 1, py + size - 1, px + 1, py + size - 1, r);
+    context.arcTo(px + 1, py + size - 1, px + 1, py + 1, r);
+    context.arcTo(px + 1, py + 1, px + size - 1, py + 1, r);
+    context.closePath();
+    context.fill();
+    context.fillStyle = 'rgba(255,255,255,0.35)';
+    context.fillRect(px + r, py + 3, size - 2 * r, Math.max(2, size * 0.1));
+  },
+  pixel(context, px, py, size, color) {
+    const u = size / 6;
+    context.fillStyle = color;
+    context.fillRect(px + 1, py + 1, size - 2, size - 2);
+    // bisel claro arriba/izquierda y oscuro abajo/derecha
+    context.fillStyle = 'rgba(255,255,255,0.4)';
+    context.fillRect(px + 1, py + 1, size - 2, u);
+    context.fillRect(px + 1, py + 1, u, size - 2);
+    context.fillStyle = 'rgba(0,0,0,0.35)';
+    context.fillRect(px + 1, py + size - 1 - u, size - 2, u);
+    context.fillRect(px + size - 1 - u, py + 1, u, size - 2);
+    // pixeles internos en cuadricula (tablero de ajedrez)
+    context.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let i = 1; i < 5; i++)
+      for (let j = 1; j < 5; j++)
+        if ((i + j) % 2 === 0) context.fillRect(px + i * u, py + j * u, u, u);
+  },
+};
+
 function drawBlock(context, x, y, colorIndex, size, alpha) {
   if (!colorIndex) return;
   const color = COLORS[colorIndex];
+  context.save();
   context.globalAlpha = alpha ?? 1;
-  context.fillStyle = color;
-  context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
-  context.fillStyle = 'rgba(255,255,255,0.12)';
-  context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+  BLOCK_STYLES[skinId](context, x * size, y * size, size, color);
+  context.shadowBlur = 0;
+  context.shadowColor = 'transparent';
+  context.globalAlpha = alpha ?? 1;
   const glyph = PU_GLYPH[colorIndex];
   if (glyph) {
-    context.fillStyle = '#000';
+    context.fillStyle = skinId === 'neon' ? '#fff' : '#000';
     context.font = `${Math.floor(size * 0.62)}px "Segoe UI Emoji", "Apple Color Emoji", system-ui, sans-serif`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.fillText(glyph, x * size + size / 2, y * size + size / 2 + 1);
   }
-  context.globalAlpha = 1;
+  context.restore();
 }
-
 function drawGrid() {
   ctx.strokeStyle = gridColor;
   ctx.lineWidth = 0.5;
@@ -940,7 +1031,13 @@ themeToggle.addEventListener('click', () => {
   saveTheme(theme);
 });
 
+// Selector de skin: solo con el mouse, igual que el switch de tema.
+skinToggle.addEventListener('mousedown', e => e.preventDefault());
+skinToggle.addEventListener('click', () => {
+  applySkin(SKIN_ORDER[(SKIN_ORDER.indexOf(skinId) + 1) % SKIN_ORDER.length]);
+});
 applyTheme(loadTheme());
+applySkin(loadSkin());
 soundLabel.textContent = Sound.isMuted() ? 'SONIDO: NO [M]' : 'SONIDO: SÍ [M]';
 
 // Al cargar se prepara un tablero de fondo y se muestra el menú de modos.

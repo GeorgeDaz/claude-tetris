@@ -463,3 +463,24 @@ kbd {
 .records tr.highlight { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 .records-stats { font-size: 12px; margin: 0; opacity: 0.85; }
 .record-badge { margin: 0; font-weight: 800; color: var(--accent); letter-spacing: 2px; }
+
+/* Skin selector (solo mouse) */
+.skin-btn {
+  background: transparent;
+  border: 1px solid var(--grid);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.skin-btn:hover { border-color: currentColor; }
+.skin-btn .label { cursor: pointer; }
+
+/* Neon: tablero y paneles de piezas negros y grid oscuro, en tema claro u oscuro */
+[data-skin="neon"] #board,
+[data-skin="neon"] #next-canvas,
+[data-skin="neon"] #hold-canvas,
+[data-skin="neon"] #queue-canvas { background: #000; }
+[data-skin="neon"] { --grid: #1a1a2a; }

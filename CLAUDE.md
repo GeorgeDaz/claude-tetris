@@ -12,7 +12,7 @@ Open `index.html` in a browser, or serve the directory statically (e.g. `python 
 
 ## Architecture
 
-Three scripts/pages cooperate. `fx.js` and `game.js` are loaded by plain `<script>` tags (in that order), not as modules. `fx.js` is independent of game state and defines the globals `Sound` (Web Audio, all synthesized, mute persisted in `localStorage` `tetris-muted`) and `Fireworks` (own full-window `#fx-canvas`, own `requestAnimationFrame`). `game.js` holds all the logic as top-level functions sharing module-level `let` state (`board`, `current`, `queue`, `hold`, `score`, `lines`, `level`, `paused`, `gameOver`, `dropInterval`, `combo`, `b2b`, `energy`, `effects`, …).
+Three scripts/pages cooperate. `fx.js` and `game.js` are loaded by plain `<script>` tags (in that order), not as modules. `fx.js` is independent of game state and defines the globals `Sound` (Web Audio, all synthesized, mute persisted in `localStorage` `tetris-muted`) and `Fireworks` (own full-window `#fx-canvas`, own `requestAnimationFrame`). `game.js` holds all the logic as top-level functions sharing module-level `let` state (`board`, `current`, `queue`, `hold`, `score`, `lines`, `level`, `paused`, `gameOver`, `dropInterval`, `combo`, `b2b`, `energy`, `effects`, â€¦).
 
 - `index.html` provides the DOM that `game.js` and `fx.js` look up by id at load time: `board`, `next-canvas`, `hold-canvas`, `queue-canvas`, `score`, `lines`, `level`, `combo`, `energy-bar`, `energy-fill`, `energy-hint`, `effects`, `mode-name`, `mode-progress`, `sound-label`, `overlay`, `overlay-title`, `overlay-score`, `mode-menu`, `ability-menu`, `overlay-actions`, `record-form`, `record-name`, `records-box`, `records` (table), `records-stats`, `records-reset`, `restart-btn`, `menu-btn`, `theme-toggle`, `theme-label`, `fx-canvas`, `pause-menu`, `pause-resume`, `pause-restart`, `pause-controls-btn`, `pause-controls`, `level-down`, `level-up`, `start-level`. Renaming any of these ids breaks the game.
 - `game.js` flow:
@@ -41,3 +41,7 @@ Colors live in CSS variables in `style.css` (`:root` is dark, `[data-theme="ligh
 ## Récords
 
 `localStorage` `tetris-records`: `{ top: [{ name, score, lines, combo, mode, date }] (máx 5, desc), bestCombo, maxLines }`. `loadRecords` valida la forma (datos corruptos → vacío). `maxCombo` es por partida (reset en `resetState`, actualizado en `scoreLock`). `endGame`/`winGame` llaman a `recordsOnEnd` (actualiza máximos y muestra `#record-form` si entra en el top); `showMenu` y el overlay `over`/`win` muestran `#records-box`. El `keydown` global ignora eventos cuyo target sea un `input`. Los nombres se pintan con `textContent`.
+
+## Skins
+
+The skins are `retro`, `neon`, `pastel` and `pixel`. `SKIN_PALETTES` holds one 19-entry palette per skin (same indices as `COLORS`) and `BLOCK_STYLES` one block painter per skin; `drawBlock` delegates to the active painter, keeping alpha and power-up glyphs. `applySkin(id)` sets `COLORS`, `data-skin` on `<html>` (CSS gives neon a black board and dark grid), re-caches `gridColor`, redraws when game state exists, and persists to `localStorage` `tetris-skin` (default `retro`). `#skin-toggle` cycles skins (mouse-only like `#theme-toggle`); its label is `#skin-label`.

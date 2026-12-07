@@ -316,10 +316,13 @@ function rankingRows() {
   const top = getRecords().top;
   const key = nameKey(menuOpen ? playerName : gameName);
   const own = top.find(e => nameKey(e.name) === key);
-  if (!menuOpen && !gameOver && gameName && score > 0 && (!own || score > own.score)) {
-    const rows = top.filter(e => e !== own).map(e => ({ name: e.name, score: e.score, me: false, live: false }));
+  if (!menuOpen && !gameOver && gameName && score > 0) {
+    // Si supera su marca guardada la reemplaza; si no, la partida en vivo se muestra junto a ella
+    // (fila `live`) mientras entre en el top, y desaparece al terminar si no la supera.
+    const beats = !own || score > own.score;
+    const rows = top.filter(e => !(beats && e === own)).map(e => ({ name: e.name, score: e.score, me: e === own, live: false }));
     rows.push({ name: gameName, score, me: true, live: true });
-    rows.sort((a, b) => b.score - a.score || a.me - b.me);
+    rows.sort((a, b) => b.score - a.score || a.live - b.live);
     return rows.slice(0, RECORDS_MAX);
   }
   return top.map(e => ({ name: e.name, score: e.score, me: key !== '' && nameKey(e.name) === key, live: false }));
@@ -405,11 +408,15 @@ function submitName() {
   playerName = cleanName(recordName.value) || 'Jugador';
   savePlayerName(playerName);
   renderPlayerName();
+  if (!menuOpen && !gameOver) {  // partida en curso: el cambio aplica ya
+    gameName = playerName;
+    rankPrev = Infinity;
+  }
   closeNameForm(true);
   updateRanking();
 }
 
-// Botón "Cambiar nombre": si hay partida en juego la pausa; el nombre nuevo vale desde la próxima partida.
+// Botón "Cambiar nombre": si hay partida en juego la pausa; al confirmar, el nombre nuevo aplica de inmediato (submitName).
 function changeName() {
   if (nameOpen || abilityOpen) return;
   if (!menuOpen && !gameOver && !paused) togglePause();

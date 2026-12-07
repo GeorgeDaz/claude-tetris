@@ -118,6 +118,13 @@ const Sound = (() => {
       tone(90, 0.25, { type: 'sawtooth', vol: 0.3, to: 50 });
       noise(0.2, { vol: 0.25, cutoff: 1200 });
     },
+    // Partida actual supera una posición del ranking; más agudo cuanto más posiciones sube a la vez.
+    rank: steps => {
+      const up = Math.min(4, Math.max(1, steps || 1));
+      tone(660, 0.09, { type: 'triangle', vol: 0.2 });
+      tone(880, 0.09, { type: 'triangle', vol: 0.2, delay: 0.08 });
+      tone(1100 + up * 110, 0.2, { type: 'triangle', vol: 0.2, delay: 0.16 });
+    },
     over: () => {
       [392, 330, 262, 196].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.25, delay: i * 0.22 }));
     },

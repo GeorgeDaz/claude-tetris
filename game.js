@@ -122,6 +122,10 @@ const restartBtn = document.getElementById('restart-btn');
 const menuBtn = document.getElementById('menu-btn');
 const recordForm = document.getElementById('record-form');
 const recordName = document.getElementById('record-name');
+const recordCancel = document.getElementById('record-cancel');
+const nameBtn = document.getElementById('name-btn');
+const playerNameEl = document.getElementById('player-name');
+const rankingList = document.getElementById('ranking-list');
 const recordsBox = document.getElementById('records-box');
 const recordsTable = document.getElementById('records');
 const recordsStats = document.getElementById('records-stats');
@@ -192,24 +196,47 @@ function saveTheme(theme) {
 // --- Récords locales ------------------------------------------------------
 
 const RECORDS_KEY = 'tetris-records';
-const RECORDS_MAX = 5;
-let maxCombo = 0, pendingRecord = null;
+const RECORDS_MAX = 10;
+const NAME_KEY = 'tetris-player-name';
+const NAME_MAX = 12;
+let maxCombo = 0;
+let recordsCache = null;            // copia en memoria de loadRecords(); se invalida al guardar/borrar
+let playerName = loadPlayerName();  // nombre guardado del jugador ('' = aún sin nombre)
+let gameName = playerName;          // nombre con el que juega la partida en curso
+let nameOpen = false, nameNext = null, lastOverlay = null;
 
 function emptyRecords() { return { top: [], bestCombo: 0, maxLines: 0 }; }
 
+// Nombre saneado: sin caracteres de control, espacios colapsados, máx. NAME_MAX.
+function cleanName(s) {
+  return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
+}
+// Los nombres se comparan sin distinguir mayúsculas.
+function nameKey(n) { return String(n).toLowerCase(); }
+
+function loadPlayerName() {
+  try { return cleanName(localStorage.getItem(NAME_KEY)); } catch (e) { return ''; }
+}
+function savePlayerName(n) {
+  try { localStorage.setItem(NAME_KEY, n); } catch (e) { /* ignore */ }
+}
+
+// Valida la forma; una entrada por nombre (la de mayor puntaje), top RECORDS_MAX.
 function loadRecords() {
   try {
     const d = JSON.parse(localStorage.getItem(RECORDS_KEY));
     if (!d || !Array.isArray(d.top)) return emptyRecords();
     const num = v => (Number.isFinite(v) && v >= 0 ? v : 0);
+    const seen = new Set();
     const top = d.top
       .filter(r => r && typeof r === 'object' && Number.isFinite(r.score))
       .map(r => ({
-        name: String(r.name == null ? '' : r.name).slice(0, 12) || 'Jugador',
+        name: cleanName(r.name) || 'Jugador',
         score: num(r.score), lines: num(r.lines), combo: num(r.combo),
         mode: String(r.mode || ''), date: String(r.date || ''),
       }))
       .sort((a, b) => b.score - a.score)
+      .filter(r => { const k = nameKey(r.name); if (seen.has(k)) return false; seen.add(k); return true; })
       .slice(0, RECORDS_MAX);
     return { top, bestCombo: num(d.bestCombo), maxLines: num(d.maxLines) };
   } catch (e) {
@@ -217,14 +244,14 @@ function loadRecords() {
   }
 }
 
-function saveRecords(r) {
-  try { localStorage.setItem(RECORDS_KEY, JSON.stringify(r)); } catch (e) { /* ignore */ }
+function getRecords() {
+  if (!recordsCache) recordsCache = loadRecords();
+  return recordsCache;
 }
 
-function qualifiesForTop(sc) {
-  if (sc <= 0) return false;
-  const top = loadRecords().top;
-  return top.length < RECORDS_MAX || sc > top[top.length - 1].score;
+function saveRecords(r) {
+  recordsCache = r;
+  try { localStorage.setItem(RECORDS_KEY, JSON.stringify(r)); } catch (e) { /* ignore */ }
 }
 
 function renderRecords(highlight) {
@@ -252,42 +279,146 @@ function renderRecords(highlight) {
   recordsBox.classList.remove('hidden');
 }
 
-// Al terminar la partida: actualiza máximos y ofrece guardar el nombre si entra en el top.
+// Al terminar la partida: actualiza máximos y guarda automáticamente con el nombre del jugador.
+// Solo se guarda si supera el mejor puntaje previo de ese nombre (una entrada por nombre).
 function recordsOnEnd() {
   const r = loadRecords();
   r.bestCombo = Math.max(r.bestCombo, maxCombo);
   r.maxLines = Math.max(r.maxLines, lines);
-  saveRecords(r);
-  if (qualifiesForTop(score)) {
-    pendingRecord = { score, lines, combo: maxCombo, mode: modeId };
-    recordName.value = '';
-    recordForm.classList.remove('hidden');
-    recordName.focus();
-  } else {
-    pendingRecord = null;
+  const key = nameKey(gameName);
+  const prev = r.top.find(e => nameKey(e.name) === key);
+  let entry = null, msg = '';
+  if (score > 0 && (!prev || score > prev.score)) {
+    entry = { name: gameName, score, lines, combo: maxCombo, mode: modeId, date: new Date().toISOString() };
+    r.top = r.top.filter(e => e !== prev).concat(entry).sort((a, b) => b.score - a.score).slice(0, RECORDS_MAX);
+    if (r.top.includes(entry)) msg = prev ? '¡Mejoraste tu récord!' : '¡Nuevo récord!';
+    else entry = null;
+  } else if (prev) {
+    msg = `Tu mejor marca: ${prev.score.toLocaleString()}`;
   }
-  renderRecords();
+  saveRecords(r);
+  renderRecords(entry);
+  if (msg) {
+    const badge = document.createElement('p');
+    badge.className = 'record-badge';
+    badge.textContent = msg;
+    recordsBox.insertBefore(badge, recordsBox.firstChild);
+  }
+  updateRanking();
 }
 
-function submitRecord() {
-  if (!pendingRecord) return;
-  const r = loadRecords();
-  const entry = Object.assign({
-    name: recordName.value.trim().slice(0, 12) || 'Jugador',
-    date: new Date().toISOString(),
-  }, pendingRecord);
-  pendingRecord = null;
-  r.top.push(entry);
-  r.top.sort((a, b) => b.score - a.score);
-  r.top = r.top.slice(0, RECORDS_MAX);
-  saveRecords(r);
+// --- Nombre del jugador y ranking en vivo ---------------------------------
+
+// Filas del ranking: top guardado; mientras se juega, la partida actual se inserta (y reemplaza la
+// entrada del propio jugador) si supera su mejor marca. `me` marca la fila del jugador actual.
+function rankingRows() {
+  const top = getRecords().top;
+  const key = nameKey(menuOpen ? playerName : gameName);
+  const own = top.find(e => nameKey(e.name) === key);
+  if (!menuOpen && !gameOver && gameName && score > 0 && (!own || score > own.score)) {
+    const rows = top.filter(e => e !== own).map(e => ({ name: e.name, score: e.score, me: false, live: false }));
+    rows.push({ name: gameName, score, me: true, live: true });
+    rows.sort((a, b) => b.score - a.score || a.me - b.me);
+    return rows.slice(0, RECORDS_MAX);
+  }
+  return top.map(e => ({ name: e.name, score: e.score, me: key !== '' && nameKey(e.name) === key, live: false }));
+}
+
+let rankPrev = Infinity, rankSig = '';
+
+// Posición de la partida entre los demás jugadores (1 = primero); empates no superan.
+function liveRank() {
+  const key = nameKey(gameName);
+  const top = getRecords().top;
+  const own = top.find(e => nameKey(e.name) === key);
+  const eff = Math.max(score, own ? own.score : 0);
+  return 1 + top.filter(e => nameKey(e.name) !== key && e.score >= eff).length;
+}
+
+function updateRanking() {
+  if (!menuOpen && !gameOver && gameName) {
+    const rank = liveRank();
+    if (rankPrev === Infinity) rankPrev = rank;
+    if (rank < rankPrev) {
+      if (rank <= RECORDS_MAX) Sound.play('rank', rankPrev - rank);
+      rankPrev = rank;
+    }
+  }
+  const rows = rankingRows();
+  const sig = rows.map(r => `${r.name}\n${r.score}\n${r.me ? 1 : 0}${r.live ? 1 : 0}`).join('|');
+  if (sig === rankSig) return;
+  rankSig = sig;
+  rankingList.textContent = '';
+  if (!rows.length) {
+    const li = document.createElement('li');
+    li.className = 'rank-empty';
+    li.textContent = 'Sin récords';
+    rankingList.appendChild(li);
+    return;
+  }
+  rows.forEach((r, i) => {
+    const li = document.createElement('li');
+    if (r.me) li.classList.add('me');
+    if (r.live) li.classList.add('live');
+    const pos = document.createElement('span');
+    pos.className = 'rank-pos';
+    pos.textContent = i + 1;
+    const nm = document.createElement('span');
+    nm.className = 'rank-name';
+    nm.textContent = r.name;
+    const sc = document.createElement('span');
+    sc.className = 'rank-score';
+    sc.textContent = r.score.toLocaleString();
+    li.append(pos, nm, sc);
+    rankingList.appendChild(li);
+  });
+}
+
+function renderPlayerName() {
+  playerNameEl.textContent = playerName || '—';
+}
+
+// Pide el nombre en el overlay. `next` se ejecuta al confirmar (p. ej. arrancar la partida);
+// al cancelar, o si no hay `next`, se restaura el overlay anterior.
+function openNameForm(next) {
+  nameNext = next || null;
+  nameOpen = true;
+  recordName.value = playerName;
+  showOverlay('name', 'JUGADOR', 'Tu nombre aparecerá en el ranking');
+  recordName.focus();
+  recordName.select();
+}
+
+function closeNameForm(confirmed) {
+  if (!nameOpen) return;
+  nameOpen = false;
   recordName.blur();
-  recordForm.classList.add('hidden');
-  renderRecords(entry);
-  const badge = document.createElement('p');
-  badge.className = 'record-badge';
-  badge.textContent = '¡Nuevo récord!';
-  recordsBox.insertBefore(badge, recordsBox.firstChild);
+  const next = confirmed ? nameNext : null;
+  nameNext = null;
+  if (next) { next(); return; }
+  const o = lastOverlay || { kind: 'menu', title: 'TETRIS', text: 'Elige un modo (1-6)' };
+  showOverlay(o.kind, o.title, o.text);
+}
+
+function submitName() {
+  playerName = cleanName(recordName.value) || 'Jugador';
+  savePlayerName(playerName);
+  renderPlayerName();
+  closeNameForm(true);
+  updateRanking();
+}
+
+// Botón "Cambiar nombre": si hay partida en juego la pausa; el nombre nuevo vale desde la próxima partida.
+function changeName() {
+  if (nameOpen || abilityOpen) return;
+  if (!menuOpen && !gameOver && !paused) togglePause();
+  openNameForm(null);
+}
+
+// Arranca una partida; si aún no hay nombre guardado, lo pide antes.
+function startGame(id) {
+  if (playerName) init(id);
+  else openNameForm(() => init(id));
 }
 
 // Nivel inicial de la próxima partida (1-15), elegido en el menú de pausa y persistido.
@@ -808,6 +939,7 @@ function updateHUD() {
   setText(effectsEl, effectsText());
   setText(modeNameEl, mode.name);
   setText(modeProgressEl, progressText());
+  updateRanking();
 }
 
 // Estilos de bloque por skin: pintan solo el cuerpo; drawBlock aplica alpha y glifos.
@@ -1052,24 +1184,26 @@ function drawSide() {
 // --- Estados de partida y overlay ---------------------------------------
 
 function showOverlay(kind, title, text) {
+  if (kind !== 'name') lastOverlay = { kind, title, text };
   overlayTitle.textContent = title;
   overlayScore.textContent = text || '';
   pauseMenu.classList.toggle('hidden', kind !== 'pause');
-  overlayTitle.classList.toggle('win', kind === 'win' || kind === 'menu' || kind === 'ability');
+  overlayTitle.classList.toggle('win', kind === 'win' || kind === 'menu' || kind === 'ability' || kind === 'name');
   modeMenu.classList.toggle('hidden', kind !== 'menu');
   abilityMenu.classList.toggle('hidden', kind !== 'ability');
   overlayActions.classList.toggle('hidden', kind !== 'over' && kind !== 'win');
-  recordForm.classList.add('hidden');
+  recordForm.classList.toggle('hidden', kind !== 'name');
   recordsBox.classList.toggle('hidden', kind !== 'menu' && kind !== 'over' && kind !== 'win');
   overlay.classList.remove('hidden');
 }
 
 function showMenu() {
   menuOpen = true;
-  pendingRecord = null;
+  nameOpen = false;
   cancelAnimationFrame(animId);
   showOverlay('menu', 'TETRIS', 'Elige un modo (1-6)');
   renderRecords();
+  updateRanking();
 }
 
 function endGame(title = 'GAME OVER') {
@@ -1162,6 +1296,8 @@ function resetState(id) {
   dropAccum = 0;
   combo = 0;
   maxCombo = 0;
+  gameName = playerName;
+  rankPrev = Infinity;
   b2b = false;
   energy = 0;
   hold = null;
@@ -1183,6 +1319,7 @@ function resetState(id) {
 }
 
 function init(id = modeId) {
+  if (!playerName) { startGame(id); return; }
   resetState(id);
   menuOpen = false;
   overlay.classList.add('hidden');
@@ -1202,11 +1339,16 @@ function toggleMute() {
 document.addEventListener('keydown', e => {
   Sound.unlock();
   if (e.target && e.target.tagName === 'INPUT') return;
+  if (nameOpen) {
+    // Con el formulario de nombre abierto ninguna tecla de juego o menú actúa.
+    if (e.code === 'Escape') closeNameForm(false);
+    return;
+  }
   heldKeys.add(e.code);
   if (e.code === 'KeyM') { if (!e.repeat) toggleMute(); return; }
   if (menuOpen) {
     const id = MODE_ORDER[digitOf(e.code) - 1];
-    if (id) init(id);
+    if (id) startGame(id);
     return;
   }
   if (abilityOpen) {
@@ -1282,15 +1424,22 @@ function buildMenu(container, items, onPick) {
   });
 }
 
-buildMenu(modeMenu, MODE_ORDER.map(id => MODES[id]), i => init(MODE_ORDER[i]));
+buildMenu(modeMenu, MODE_ORDER.map(id => MODES[id]), i => startGame(MODE_ORDER[i]));
 buildMenu(abilityMenu, ABILITIES, chooseAbility);
 
-recordForm.addEventListener('submit', e => { e.preventDefault(); submitRecord(); });
+recordForm.addEventListener('submit', e => { e.preventDefault(); submitName(); });
+recordCancel.addEventListener('click', () => closeNameForm(false));
+recordName.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeNameForm(false); } });
+// Botón de cambiar nombre: solo ratón, no toma foco (Space no lo reactiva).
+nameBtn.addEventListener('mousedown', e => e.preventDefault());
+nameBtn.addEventListener('click', () => { nameBtn.blur(); changeName(); });
 recordsResetBtn.addEventListener('click', () => {
   recordsResetBtn.blur();
   if (!confirm('¿Borrar todos los récords?')) return;
   try { localStorage.removeItem(RECORDS_KEY); } catch (err) { /* ignore */ }
+  recordsCache = null;
   renderRecords();
+  updateRanking();
 });
 
 pauseResumeBtn.addEventListener('click', () => { pauseResumeBtn.blur(); if (paused) togglePause(); });
@@ -1351,6 +1500,7 @@ for (const id of SKIN_ORDER) {
 applyTheme(loadTheme());
 applySkin(loadSkin());
 soundLabel.textContent = Sound.isMuted() ? 'SONIDO: NO [M]' : 'SONIDO: SÍ [M]';
+renderPlayerName();
 
 // Al cargar se prepara un tablero de fondo y se muestra el menú de modos.
 resetState('classic');

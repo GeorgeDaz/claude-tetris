@@ -456,6 +456,7 @@ kbd {
   background: var(--accent); color: var(--on-accent); border: none; border-radius: 6px;
   padding: 6px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
 }
+.record-form button.secondary { background: transparent; color: inherit; border: 1px solid currentColor; opacity: 0.7; font-weight: 400; }
 .records-reset { background: transparent; color: inherit; border: 1px solid currentColor; opacity: 0.7; font-weight: 400; }
 .records-box { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .records { border-collapse: collapse; font-family: 'Courier New', Courier, monospace; font-size: 12px; min-width: 240px; }
@@ -463,6 +464,18 @@ kbd {
 .records tr.highlight { background: var(--accent); color: var(--on-accent); font-weight: 700; }
 .records-stats { font-size: 12px; margin: 0; opacity: 0.85; }
 .record-badge { margin: 0; font-weight: 800; color: var(--accent); letter-spacing: 2px; }
+
+/* Ranking fijo (panel izquierdo) */
+.player-name { overflow-wrap: anywhere; }
+.ranking { list-style: none; margin: 0; padding: 0; font-family: 'Courier New', Courier, monospace; font-size: 11px; }
+.ranking li { display: flex; gap: 4px; padding: 1px 4px; border-radius: 3px; color: var(--muted); }
+.ranking .rank-pos { width: 16px; flex: none; text-align: right; }
+.ranking .rank-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking .rank-score { flex: none; }
+.ranking li.me { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.ranking li.live { box-shadow: 0 0 8px var(--accent-glow); animation: rank-pop 0.5s ease-out; }
+.ranking .rank-empty { display: block; }
+@keyframes rank-pop { from { transform: scale(1.08); } to { transform: scale(1); } }
 
 /* Selector de skins (solo mouse): un boton por skin, arte fijo propio */
 .skin-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; margin: 6px 0; }

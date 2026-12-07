@@ -141,6 +141,7 @@ function applyTheme(theme) {
 }
 
 const SKIN_KEY = 'tetris-skin';
+const pauseBtn = document.getElementById('pause-btn');
 const skinToggle = document.getElementById('skin-toggle');
 const skinLabel = document.getElementById('skin-label');
 
@@ -703,6 +704,7 @@ function closeAbilityMenu() {
   abilityOpen = false;
   paused = false;
   overlay.classList.add('hidden');
+  updatePauseBtn();
   draw();
   startLoop();
 }
@@ -975,6 +977,7 @@ function showOverlay(kind, title, text) {
   recordForm.classList.add('hidden');
   recordsBox.classList.toggle('hidden', kind !== 'menu' && kind !== 'over' && kind !== 'win');
   overlay.classList.remove('hidden');
+  updatePauseBtn();
 }
 
 function showMenu() {
@@ -1013,6 +1016,7 @@ function startLoop() {
 function togglePause() {
   if (gameOver) return;
   paused = !paused;
+  updatePauseBtn();
   if (!paused) {
     overlay.classList.add('hidden');
     dropAccum = 0;
@@ -1024,6 +1028,13 @@ function togglePause() {
     renderStartLevel();
     showOverlay('pause', 'PAUSA', 'P / Esc para reanudar');
   }
+}
+
+// El botón solo sirve con partida activa: no en el menú de modo, el menú de habilidades ni game over/win.
+// Durante la pausa queda activo y funciona como alternar (reanuda), así nunca apila overlays.
+function updatePauseBtn() {
+  pauseBtn.disabled = menuOpen || abilityOpen || gameOver;
+  pauseBtn.setAttribute('aria-pressed', String(paused && !abilityOpen));
 }
 
 function renderStartLevel() {
@@ -1099,6 +1110,7 @@ function init(id = modeId) {
   resetState(id);
   menuOpen = false;
   overlay.classList.add('hidden');
+  updatePauseBtn();
   startLoop();
 }
 
@@ -1204,6 +1216,13 @@ recordsResetBtn.addEventListener('click', () => {
   if (!confirm('¿Borrar todos los récords?')) return;
   try { localStorage.removeItem(RECORDS_KEY); } catch (err) { /* ignore */ }
   renderRecords();
+});
+
+// Botón de pausa fijo: solo mouse (sin foco), llama a la misma togglePause que P / Esc.
+pauseBtn.addEventListener('mousedown', e => e.preventDefault());
+pauseBtn.addEventListener('click', () => {
+  if (menuOpen || abilityOpen || gameOver) return;
+  togglePause();
 });
 
 pauseResumeBtn.addEventListener('click', () => { pauseResumeBtn.blur(); if (paused) togglePause(); });

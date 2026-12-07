@@ -464,19 +464,23 @@ kbd {
 .records-stats { font-size: 12px; margin: 0; opacity: 0.85; }
 .record-badge { margin: 0; font-weight: 800; color: var(--accent); letter-spacing: 2px; }
 
-/* Skin selector (solo mouse) */
+/* Selector de skins (solo mouse): un boton por skin, arte fijo propio */
+.skin-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; margin: 6px 0; }
 .skin-btn {
   background: transparent;
-  border: 1px solid var(--grid);
+  border: 2px solid var(--grid);
   border-radius: 6px;
-  padding: 6px 10px;
+  padding: 4px;
   cursor: pointer;
   color: inherit;
   font: inherit;
-  text-align: left;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
 }
 .skin-btn:hover { border-color: currentColor; }
-.skin-btn .label { cursor: pointer; }
+.skin-btn.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.skin-art { width: 64px; height: 46px; border-radius: 3px; display: block; }
+.skin-name { font-size: 10px; font-weight: 700; letter-spacing: 1px; }
+.skin-btn.active .skin-name { color: var(--accent); }
 
 /* Neon: tablero y paneles de piezas negros y grid oscuro, en tema claro u oscuro */
 [data-skin="neon"] #board,
@@ -484,3 +488,12 @@ kbd {
 [data-skin="neon"] #hold-canvas,
 [data-skin="neon"] #queue-canvas { background: #000; }
 [data-skin="neon"] { --grid: #1a1a2a; }
+
+[data-skin="ice"] #board, [data-skin="ice"] #next-canvas, [data-skin="ice"] #hold-canvas, [data-skin="ice"] #queue-canvas { background: #0b2a3d; }
+[data-skin="ice"] { --grid: #1c4a66; }
+
+[data-skin="lava"] #board, [data-skin="lava"] #next-canvas, [data-skin="lava"] #hold-canvas, [data-skin="lava"] #queue-canvas { background: #1a0a08; }
+[data-skin="lava"] { --grid: #3a1a12; }
+
+[data-skin="gem"] #board, [data-skin="gem"] #next-canvas, [data-skin="gem"] #hold-canvas, [data-skin="gem"] #queue-canvas { background: #120a1e; }
+[data-skin="gem"] { --grid: #2a1c42; }

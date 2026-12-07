@@ -35,9 +35,17 @@ const SKIN_PALETTES = {
     '#d4ecb8', '#fff6c0', '#e6cdf0', '#ffb8a1', '#fff3a0', '#f5b0c8', '#cdb7ac', '#bdeff2', '#c4c4d2'],
   pixel: [null, '#29b6f6', '#fbc02d', '#8e44ad', '#43a047', '#e53935', '#3f51b5', '#fb8c00', '#d81b60', '#00897b',
     '#7cb342', '#fdd835', '#ab47bc', '#f4511e', '#ffd600', '#c2185b', '#6d4c41', '#26c6da', '#757575'],
+  ice: [null, '#7fe3ff', '#e8f7ff', '#9aa8ff', '#6fe0c8', '#ff8fb0', '#4f9dff', '#ffc27a', '#b48cff', '#5fd0e0',
+    '#a8f0d8', '#d6f4ff', '#c9b8ff', '#ff9f8a', '#fff0a0', '#8fc8ff', '#a9b8c8', '#bff6ff', '#8ea3b5'],
+  lava: [null, '#ff7a1a', '#ffc21a', '#c2185b', '#ff4d1a', '#d50000', '#ff8f00', '#e65100', '#ff1744', '#ffa000',
+    '#ffd54f', '#fff176', '#ff6e40', '#ff3d00', '#ffea00', '#ff80ab', '#8d5a3a', '#ffcc80', '#5a4a46'],
+  gem: [null, '#00e5ff', '#ffd740', '#b388ff', '#00e676', '#ff5252', '#448aff', '#ffab40', '#ff4081', '#1de9b6',
+    '#c6ff00', '#ffe57f', '#ea80fc', '#ff6e40', '#ffff8d', '#f48fb1', '#bcaaa4', '#84ffff', '#90a4ae'],
 };
-const SKIN_ORDER = ['retro', 'neon', 'pastel', 'pixel'];
-const SKIN_NAMES = { retro: 'RETRO', neon: 'NEON', pastel: 'PASTEL', pixel: 'PIXEL' };
+// Fondo propio de cada skin para su vista previa (independiente del tema y de la skin activa).
+const SKIN_PREVIEW_BG = { retro: '#16161d', neon: '#000', pastel: '#f4f1ee', pixel: '#1b1b24', ice: '#0b2a3d', lava: '#1a0a08', gem: '#120a1e' };
+const SKIN_ORDER = ['retro', 'neon', 'pastel', 'pixel', 'ice', 'lava', 'gem'];
+const SKIN_NAMES = { retro: 'RETRO', neon: 'NEON', pastel: 'PASTEL', pixel: 'PIXEL', ice: 'HIELO', lava: 'LAVA', gem: 'GEMA' };
 let COLORS = RETRO_COLORS;
 let skinId = 'retro';
 const PIECES = [
@@ -141,8 +149,8 @@ function applyTheme(theme) {
 }
 
 const SKIN_KEY = 'tetris-skin';
-const skinToggle = document.getElementById('skin-toggle');
-const skinLabel = document.getElementById('skin-label');
+const skinPicker = document.getElementById('skin-picker');
+const skinButtons = {};
 
 function loadSkin() {
   try {
@@ -158,7 +166,12 @@ function applySkin(id) {
   skinId = id;
   COLORS = SKIN_PALETTES[id];
   document.documentElement.dataset.skin = id;
-  skinLabel.textContent = 'SKIN: ' + SKIN_NAMES[id];
+  for (const sid of SKIN_ORDER) {
+    const b = skinButtons[sid];
+    if (!b) continue;
+    b.classList.toggle('active', sid === id);
+    b.setAttribute('aria-pressed', sid === id ? 'true' : 'false');
+  }
   gridColor = getComputedStyle(document.documentElement).getPropertyValue('--grid').trim() || gridColor;
   try { localStorage.setItem(SKIN_KEY, id); } catch (e) { /* ignore */ }
   // Puede no haber partida aun (carga inicial): solo redibuja con estado listo.
@@ -849,6 +862,80 @@ const BLOCK_STYLES = {
       for (let j = 1; j < 5; j++)
         if ((i + j) % 2 === 0) context.fillRect(px + i * u, py + j * u, u, u);
   },
+  ice(context, px, py, size, color) {
+    const s = size - 2, x = px + 1, y = py + 1;
+    context.fillStyle = color;
+    context.fillRect(x, y, s, s);
+    // cara escarchada: degradado blanco translucido en diagonal
+    const gr = context.createLinearGradient(x, y, x + s, y + s);
+    gr.addColorStop(0, 'rgba(255,255,255,0.65)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0.1)');
+    gr.addColorStop(1, 'rgba(0,40,90,0.35)');
+    context.fillStyle = gr;
+    context.fillRect(x, y, s, s);
+    // destello y borde helado
+    context.fillStyle = 'rgba(255,255,255,0.85)';
+    context.beginPath();
+    context.moveTo(x + s * 0.15, y + s * 0.5);
+    context.lineTo(x + s * 0.5, y + s * 0.15);
+    context.lineTo(x + s * 0.6, y + s * 0.25);
+    context.lineTo(x + s * 0.25, y + s * 0.6);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = 'rgba(255,255,255,0.8)';
+    context.lineWidth = 1;
+    context.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+  },
+  lava(context, px, py, size, color) {
+    const s = size - 2, x = px + 1, y = py + 1;
+    // roca volcanica oscura
+    context.fillStyle = '#241210';
+    context.fillRect(x, y, s, s);
+    // magma brillante entre grietas
+    context.shadowColor = color;
+    context.shadowBlur = size * 0.3;
+    context.strokeStyle = color;
+    context.lineWidth = Math.max(1.5, size * 0.09);
+    context.beginPath();
+    context.moveTo(x, y + s * 0.3);
+    context.lineTo(x + s * 0.35, y + s * 0.4);
+    context.lineTo(x + s * 0.5, y + s * 0.15);
+    context.lineTo(x + s * 0.55, y + s * 0.5);
+    context.lineTo(x + s, y + s * 0.6);
+    context.moveTo(x + s * 0.55, y + s * 0.5);
+    context.lineTo(x + s * 0.4, y + s * 0.8);
+    context.lineTo(x + s * 0.5, y + s);
+    context.stroke();
+    context.shadowBlur = 0;
+    context.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+    context.fillStyle = color;
+    context.globalAlpha *= 0.3;
+    context.fillRect(x, y + s * 0.65, s, s * 0.35);
+  },
+  gem(context, px, py, size, color) {
+    const s = size - 2, x = px + 1, y = py + 1, m = [x + s / 2, y + s / 2];
+    const tri = (a, b, fill) => {
+      context.fillStyle = fill;
+      context.beginPath();
+      context.moveTo(m[0], m[1]);
+      context.lineTo(a[0], a[1]);
+      context.lineTo(b[0], b[1]);
+      context.closePath();
+      context.fill();
+    };
+    const tl = [x, y], tr = [x + s, y], br = [x + s, y + s], bl = [x, y + s];
+    context.fillStyle = color;
+    context.fillRect(x, y, s, s);
+    tri(tl, tr, 'rgba(255,255,255,0.5)');
+    tri(tl, bl, 'rgba(255,255,255,0.2)');
+    tri(tr, br, 'rgba(0,0,0,0.22)');
+    tri(bl, br, 'rgba(0,0,0,0.45)');
+    context.strokeStyle = 'rgba(255,255,255,0.7)';
+    context.lineWidth = 1;
+    context.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+    context.fillStyle = 'rgba(255,255,255,0.9)';
+    context.fillRect(x + s * 0.12, y + s * 0.12, Math.max(2, s * 0.14), Math.max(2, s * 0.14));
+  },
 };
 
 function drawBlock(context, x, y, colorIndex, size, alpha) {
@@ -1224,10 +1311,43 @@ themeToggle.addEventListener('click', () => {
 });
 
 // Selector de skin: solo con el mouse, igual que el switch de tema.
-skinToggle.addEventListener('mousedown', e => e.preventDefault());
-skinToggle.addEventListener('click', () => {
-  applySkin(SKIN_ORDER[(SKIN_ORDER.indexOf(skinId) + 1) % SKIN_ORDER.length]);
-});
+// Vista previa fija: siempre usa la paleta, el pintor y el fondo de su propia skin.
+function drawSkinPreview(cv, id) {
+  const c = cv.getContext('2d');
+  const size = 14;
+  c.fillStyle = SKIN_PREVIEW_BG[id];
+  c.fillRect(0, 0, cv.width, cv.height);
+  // T, S y barra pequenas: [col, fila, indice de color]
+  const cells = [[0, 1, 3], [1, 1, 3], [2, 1, 3], [1, 0, 3], [3, 1, 4], [3, 0, 4], [2, 0, 4],
+    [0, 2, 1], [1, 2, 1], [2, 2, 1], [3, 2, 1]];
+  for (const [cx, cy, ci] of cells) {
+    c.save();
+    BLOCK_STYLES[id](c, 4 + cx * size, 2 + cy * size, size, SKIN_PALETTES[id][ci]);
+    c.restore();
+  }
+}
+for (const id of SKIN_ORDER) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'skin-btn';
+  b.tabIndex = -1;
+  b.title = 'Skin ' + SKIN_NAMES[id];
+  b.setAttribute('aria-label', 'Skin ' + SKIN_NAMES[id]);
+  b.setAttribute('aria-pressed', 'false');
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 46;
+  cv.className = 'skin-art';
+  drawSkinPreview(cv, id);
+  const lb = document.createElement('span');
+  lb.className = 'skin-name';
+  lb.textContent = SKIN_NAMES[id];
+  b.append(cv, lb);
+  // Solo con el mouse, igual que el switch de tema.
+  b.addEventListener('mousedown', e => e.preventDefault());
+  b.addEventListener('click', () => applySkin(id));
+  skinPicker.appendChild(b);
+  skinButtons[id] = b;
+}
 applyTheme(loadTheme());
 applySkin(loadSkin());
 soundLabel.textContent = Sound.isMuted() ? 'SONIDO: NO [M]' : 'SONIDO: SÍ [M]';

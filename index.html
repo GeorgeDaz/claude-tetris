@@ -12,6 +12,17 @@
     <div class="game-container">
       <aside class="panel panel-left">
         <div class="panel-section">
+          <span class="label">JUGADOR</span>
+          <span class="small strong player-name" id="player-name">—</span>
+          <button type="button" id="name-btn" class="skin-btn" aria-label="Cambiar nombre de jugador" tabindex="-1"><span class="label">CAMBIAR NOMBRE</span></button>
+        </div>
+
+        <div class="panel-section">
+          <span class="label">RANKING TOP 10</span>
+          <ol id="ranking-list" class="ranking"></ol>
+        </div>
+
+        <div class="panel-section">
           <span class="label">HOLD</span>
           <canvas id="hold-canvas" width="120" height="120"></canvas>
         </div>
@@ -93,9 +104,10 @@
         <p id="overlay-title">GAME OVER</p>
         <p id="overlay-score"></p>
         <form id="record-form" class="record-form hidden" autocomplete="off">
-          <span class="label">¡Entras en el top! Tu nombre:</span>
+          <span class="label">Tu nombre de jugador:</span>
           <input type="text" id="record-name" maxlength="12" placeholder="Jugador" aria-label="Nombre" />
-          <button type="submit" id="record-save">Guardar</button>
+          <button type="submit" id="record-save">Aceptar</button>
+          <button type="button" id="record-cancel" class="secondary">Cancelar</button>
         </form>
         <div id="records-box" class="records-box hidden">
           <span class="label">RÉCORDS</span>
